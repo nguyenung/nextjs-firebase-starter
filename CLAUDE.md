@@ -1,0 +1,117 @@
+# Project Guide
+
+Starter codebase for simple sites: landing page, sign-up with SePay bank-transfer payment,
+a minimal user dashboard, and a minimal admin area (stats, order list, settings).
+
+Stack: Next.js (App Router) + TypeScript + Tailwind, Firebase Auth + Firestore,
+Resend email, Telegram messages, Cloudflare Worker cron, hosted on Vercel.
+Use **pnpm** only; never npm or yarn. Node 26 (`.nvmrc`); the shell default is Node 20,
+so run `source ~/.nvm/nvm.sh && nvm use` before Node commands.
+
+Reference project: `~/Learning/ai/workshop`. Port ideas and tested code from it, but do not
+copy its structure blindly and never modify it unless asked.
+
+## Status
+The codebase is being built task by task. `docs/tasks.md` is the source of truth for what
+exists: anything below that belongs to an unchecked task is planned, not yet present.
+Check the code before assuming a file or script exists.
+
+## Architecture (target)
+- pnpm workspace: `apps/web` (Next.js) and `apps/worker` (Cloudflare Worker).
+- `apps/web/app/(site)` public pages; `(site)/(protected)` requires sign-in; `(admin)/admin` admin area;
+  `app/api` holds webhooks (`webhooks/sepay`) and cron endpoints (`cron/*`).
+- Auth: the Firebase client SDK signs in, then `lib/auth/actions.ts` exchanges the ID token once for an
+  httpOnly `session` cookie. Server code resolves the user with `requireUser()` / `requireAdmin()`
+  from `lib/auth/guards.ts`. The `users/{uid}` document is created server-side when the session is created.
+- Data: all writes and almost all reads go through the Admin SDK in `lib/db`. The client SDK is
+  used only for sign-in and the realtime order-status listener on the payment page.
+- Notifications: `lib/notifications` writes jobs to the `notificationJobs` outbox (with `channel`:
+  `email` | `message`) inside transactions; a cron processor dispatches them to `EmailProvider`
+  (Resend) or `MessageProvider` (Telegram).
+- Payments: `lib/payments/sepay` verifies the webhook (HMAC + timestamp), dedups, and updates
+  orders in a transaction.
+- `firebase/` holds Firestore rules (default deny) and indexes; `firebase.json` configures emulators.
+- `apps/worker` calls `apps/web` `/api/cron/*` with `CRON_SECRET` on a cron trigger.
+
+## Code rules
+- `"use server"` only in action files (route-local `_lib/actions.ts`, `lib/auth/actions.ts`).
+  Every exported action is a public endpoint: check access with `requireUser()` / `requireAdmin()`
+  first, and never trust a user ID or ID token from its input.
+- Every `lib/` file that touches secrets or the Admin SDK starts with `import "server-only"`.
+- Server-side Firestore types use the Admin SDK `Timestamp`; never share document types with the client SDK.
+- Firestore access lives in repositories under `lib/db`; actions, services, and routes call
+  repositories instead of `adminDb.collection(...)`. Inside transactions, use repository helpers
+  that take the transaction object.
+- Use constants for status, role, and channel values; no magic strings in queries or comparisons.
+- Validate env with the zod schemas in `lib/env`; never read `process.env` directly elsewhere.
+- Prefer co-location: route-specific code in `_components`, `_lib`, etc. next to the route;
+  promote to `lib/` or `components/` only after real reuse.
+
+## Commands (available from task 1.3)
+| Command | Purpose |
+|---|---|
+| `pnpm dev` | Dev server for `apps/web` (port 3000) |
+| `pnpm lint` | ESLint |
+| `pnpm typecheck` | Type check all apps |
+| `pnpm test` | Vitest unit tests |
+| `pnpm build` | Production build |
+
+## Reference Docs
+Read only the ones relevant to the task:
+- `docs/starter-plan.md`: decisions, target structure, versions, known risks.
+- `docs/tasks.md`: task list and review workflow.
+- `docs/conventions/` (from task 1.4): folder structure, server/client boundaries, TypeScript.
+
+## Working Rules
+
+### Task workflow
+- Work on **one task** from `docs/tasks.md` at a time; each task is one commit.
+- When a task is done, stop and report: what changed, what was verified, what was not.
+  Do not start the next task until the user says so.
+- If a task turns out too large to review, propose a split before continuing.
+- After the user commits a task, mark it `[x]` in `docs/tasks.md`.
+
+### Scope & approach
+- Match effort to risk: handle small, local changes directly; for multi-file,
+  architectural, or risky changes, present a short plan and wait for approval.
+- Solve the requested problem. Mention unrelated issues separately instead of fixing them.
+- Read the existing implementation (here, then in the reference project) before adding
+  abstractions, refactors, or dependencies.
+- Stay within the decided stack and versions in `docs/starter-plan.md`. Suggest alternatives;
+  don't switch on your own. If a version must be downgraded, record the reason in the docs.
+- Read the docs for the installed version (Next.js 16, firebase-admin 14, etc.) before writing
+  code that depends on framework conventions; don't rely on patterns from older versions.
+
+### Questions vs. changes
+- When the user asks a question or raises a concern, answer it; don't implement unless asked.
+- If ambiguity affects behavior, scope, or architecture, ask before coding.
+
+### Evidence
+- State clearly what you verified and what you could not. Never present assumptions as facts.
+- Report verification results honestly, including failures.
+
+### Verification
+- Run `pnpm lint`, `pnpm typecheck`, and `pnpm test` after changes; `pnpm build` for routing/config changes.
+- Never run `pnpm build` while `pnpm dev` is running (they share `.next`).
+- Add or update tests in `__tests__/` next to the module when changing logic in `lib/auth`,
+  `lib/payments`, `lib/notifications`, or `lib/db`. Rules and payment-flow changes also need
+  emulator tests.
+
+### Confirm first
+A request that names the work counts as confirmation for that work, including the installs and
+commands that task lists. Ask before anything beyond the request, and always before:
+- Deploying (`firebase deploy`, Vercel, `wrangler deploy`) or running scripts against real
+  Firebase (`seed`, `make-admin`).
+- Sending real emails/messages or calling external APIs with side effects.
+- Committing, pushing, or changing branches.
+- Deleting files, removing dependencies, or changing Firestore rules/indexes beyond the task.
+- Running shell commands outside the task, except read-only ones (`ls`, `git status`, `git diff`)
+  and the verification commands above.
+
+### Safety
+- Never print values from `.env*` files.
+- Never commit service account keys or secrets.
+
+### Communication & git
+- Reply in Vietnamese; write code, comments, and commit messages in English.
+- Commit messages use `feat:` / `fix:` / `test:` / `docs:` / `chore:` prefixes.
