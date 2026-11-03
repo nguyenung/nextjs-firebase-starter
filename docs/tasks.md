@@ -20,7 +20,7 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 ## 2. Khung Next.js
 
 - [x] **2.1 Route groups:** `(site)`, `(site)/(protected)`, `(admin)/admin` với layout và trang placeholder; trang lỗi và 404.
-- [ ] **2.2 UI cơ bản:** Header, Footer, Container, Button, cài `lucide-react`.
+- [x] **2.2 UI cơ bản:** Header, Footer, Container, Button, cài `lucide-react`.
 
 ## 3. Firebase và env
 
