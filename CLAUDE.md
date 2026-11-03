@@ -43,7 +43,7 @@ Check the code before assuming a file or script exists.
 - Every `src/lib/` file that touches secrets or the Admin SDK starts with `import "server-only"`.
 - Server-side Firestore types use the Admin SDK `Timestamp`; never share document types with the client SDK.
 - Firestore access lives in repositories under `src/lib/db`; actions, services, and routes call
-  repositories instead of `adminDb.collection(...)`. Inside transactions, use repository helpers
+  repositories instead of `getAdminDb().collection(...)`. Inside transactions, use repository helpers
   that take the transaction object.
 - Use constants for status, role, and channel values; no magic strings in queries or comparisons.
 - Validate env with the zod schemas in `src/lib/env`; never read `process.env` directly elsewhere.

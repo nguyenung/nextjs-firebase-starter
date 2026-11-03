@@ -24,7 +24,7 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 
 ## 3. Firebase và env
 
-- [ ] **3.1 Validate env:** schema zod riêng cho server và client, `.env.example`.
+- [x] **3.1 Validate env:** schema zod riêng cho server và client, `.env.example`.
 - [ ] **3.2 Khởi tạo Firebase:** `src/lib/firebase/admin.ts` (server-only) và `src/lib/firebase/client.ts`.
 - [ ] **3.3 Emulator và rules:** `firebase.json`, rules mặc định chặn hết, script chạy emulator, cấu hình app trỏ vào emulator khi dev.
 

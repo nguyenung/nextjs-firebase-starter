@@ -7,6 +7,8 @@
 - The browser talks to the server only through Server Actions and route handlers.
 - The Firebase client SDK is used for two things only: Google sign-in and the realtime order-status
   listener on the payment page. Everything else goes through the server with the Admin SDK.
+- SDK entry points: `src/lib/firebase/admin.ts` (`server-only`: `getAdminApp/Db/Auth()`) and
+  `src/lib/firebase/client.ts` (`client-only`: `getClientApp/Auth/Db()`). Both initialize on first use.
 
 ## `"use server"` vs `server-only`
 
@@ -51,7 +53,7 @@ second entry point needs it or it wraps an external provider.
 ## Repositories (`src/lib/db`)
 
 - Repositories own collection names, document paths, queries, and reads/writes. Nothing else
-  calls `adminDb.collection(...)`.
+  calls `getAdminDb().collection(...)`.
 - They use the Admin SDK only and start with `import "server-only"`. There are no client-SDK
   repositories.
 - Keep them thin: no business rules, workflows, or route-specific behavior.
@@ -60,7 +62,7 @@ second entry point needs it or it wraps an external provider.
 
 ### Transactions
 
-`adminDb.runTransaction()` may be called from an action or domain module because it coordinates
+`getAdminDb().runTransaction()` may be called from an action or domain module because it coordinates
 several repositories. Inside it, use repository helpers that take the transaction object
 (`getOrderByCodeInTransaction(tx, code)`) instead of building document references inline.
 
