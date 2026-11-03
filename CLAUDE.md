@@ -55,15 +55,18 @@ Check the code before assuming a file or script exists.
 |---|---|
 | `pnpm dev` | Dev server (port 3000) |
 | `pnpm lint` | ESLint |
-| `pnpm build` | Production build (also type checks) |
-| `pnpm typecheck` | Type check (from task 1.3) |
-| `pnpm test` | Vitest unit tests (from task 1.3) |
+| `pnpm typecheck` | Generate Next route types, then `tsc --noEmit` |
+| `pnpm test` | Vitest unit tests (`src/**/__tests__/**/*.test.ts`) |
+| `pnpm test:watch` | Vitest in watch mode |
+| `pnpm build` | Production build |
 
 ## Reference Docs
 Read only the ones relevant to the task:
 - `docs/starter-plan.md`: decisions, target structure, versions, known risks.
 - `docs/tasks.md`: task list and review workflow.
-- `docs/conventions/` (from task 1.4): folder structure, server/client boundaries, TypeScript.
+- `docs/conventions/folder-structure.md`: folder layout, route-private folders, file and test naming.
+- `docs/conventions/server-client.md`: `"use server"` vs `server-only`, actions, layering, repositories, transactions.
+- `docs/conventions/typescript.md`: type placement, Firestore types and DTOs, constants, zod.
 
 ## Working Rules
 
