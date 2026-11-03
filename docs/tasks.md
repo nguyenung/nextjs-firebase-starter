@@ -14,8 +14,8 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 
 - [x] **1.1 Khung repo:** `.nvmrc`, `.editorconfig`, `.gitignore`, README tối thiểu.
 - [x] **1.2 Tạo app Next.js:** `pnpm create next-app@latest --yes` ở root (cấu trúc phẳng, `src/`), bổ sung `.gitignore`, `engines.node`, `@types/node` ^26. Xác nhận `lint` và `build` chạy được.
-- [ ] **1.3 Lint, typecheck, test:** cấu hình ESLint, script typecheck, Vitest kèm một test mẫu.
-- [ ] **1.4 Tài liệu cho agent:** viết `docs/conventions/` (folder structure, server/client, TypeScript).
+- [x] **1.3 Lint, typecheck, test:** cấu hình ESLint, script typecheck, Vitest kèm một test mẫu.
+- [x] **1.4 Tài liệu cho agent:** viết `docs/conventions/` (folder structure, server/client, TypeScript).
 
 ## 2. Khung Next.js
 
