@@ -97,8 +97,13 @@ Read only the ones relevant to the task:
 - Report verification results honestly, including failures.
 
 ### Verification
-- Run `pnpm lint`, `pnpm typecheck`, and `pnpm test` after changes; `pnpm build` for routing/config changes.
-- Never run `pnpm build` while `pnpm dev` is running (they share `.next`).
+- Run `pnpm lint`, `pnpm typecheck`, and `pnpm test` after changes.
+- Check behavior and UI on the user's running dev server (`http://localhost:3000`, see
+  `.next/dev/lock`) instead of starting another server; use the browser pane for visual checks.
+  If it serves stale output (hot reload can miss root layout/metadata changes), ask the user to restart it.
+- Run `pnpm build` in place for routing, layout, or config changes: it catches what dev does not
+  (Cache Components prerender errors, whole-project type errors, static vs dynamic routes).
+  It can run alongside `pnpm dev` (dev writes to `.next/dev`, build to `.next`).
 - Add or update tests in `__tests__/` next to the module when changing logic in `src/lib/auth`,
   `src/lib/payments`, `src/lib/notifications`, or `src/lib/db`. Rules and payment-flow changes also need
   emulator tests.
