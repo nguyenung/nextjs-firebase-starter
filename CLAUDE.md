@@ -1,5 +1,7 @@
 # Project Guide
 
+@AGENTS.md
+
 Starter codebase for simple sites: landing page, sign-up with SePay bank-transfer payment,
 a minimal user dashboard, and a minimal admin area (stats, order list, settings).
 
@@ -17,44 +19,45 @@ exists: anything below that belongs to an unchecked task is planned, not yet pre
 Check the code before assuming a file or script exists.
 
 ## Architecture (target)
-- pnpm workspace: `apps/web` (Next.js) and `apps/worker` (Cloudflare Worker).
-- `apps/web/app/(site)` public pages; `(site)/(protected)` requires sign-in; `(admin)/admin` admin area;
-  `app/api` holds webhooks (`webhooks/sepay`) and cron endpoints (`cron/*`).
-- Auth: the Firebase client SDK signs in, then `lib/auth/actions.ts` exchanges the ID token once for an
+- Single Next.js app at the repo root with code under `src/` (alias `@/*` → `src/*`).
+  The Cloudflare Worker lives in `worker/` as a separate pnpm workspace package.
+- `src/app/(site)` public pages; `(site)/(protected)` requires sign-in; `(admin)/admin` admin area;
+  `src/app/api` holds webhooks (`webhooks/sepay`) and cron endpoints (`cron/*`).
+- Auth: the Firebase client SDK signs in, then `src/lib/auth/actions.ts` exchanges the ID token once for an
   httpOnly `session` cookie. Server code resolves the user with `requireUser()` / `requireAdmin()`
-  from `lib/auth/guards.ts`. The `users/{uid}` document is created server-side when the session is created.
-- Data: all writes and almost all reads go through the Admin SDK in `lib/db`. The client SDK is
+  from `src/lib/auth/guards.ts`. The `users/{uid}` document is created server-side when the session is created.
+- Data: all writes and almost all reads go through the Admin SDK in `src/lib/db`. The client SDK is
   used only for sign-in and the realtime order-status listener on the payment page.
-- Notifications: `lib/notifications` writes jobs to the `notificationJobs` outbox (with `channel`:
+- Notifications: `src/lib/notifications` writes jobs to the `notificationJobs` outbox (with `channel`:
   `email` | `message`) inside transactions; a cron processor dispatches them to `EmailProvider`
   (Resend) or `MessageProvider` (Telegram).
-- Payments: `lib/payments/sepay` verifies the webhook (HMAC + timestamp), dedups, and updates
+- Payments: `src/lib/payments/sepay` verifies the webhook (HMAC + timestamp), dedups, and updates
   orders in a transaction.
 - `firebase/` holds Firestore rules (default deny) and indexes; `firebase.json` configures emulators.
-- `apps/worker` calls `apps/web` `/api/cron/*` with `CRON_SECRET` on a cron trigger.
+- `worker/` calls the web app's `/api/cron/*` with `CRON_SECRET` on a cron trigger.
 
 ## Code rules
-- `"use server"` only in action files (route-local `_lib/actions.ts`, `lib/auth/actions.ts`).
+- `"use server"` only in action files (route-local `_lib/actions.ts`, `src/lib/auth/actions.ts`).
   Every exported action is a public endpoint: check access with `requireUser()` / `requireAdmin()`
   first, and never trust a user ID or ID token from its input.
-- Every `lib/` file that touches secrets or the Admin SDK starts with `import "server-only"`.
+- Every `src/lib/` file that touches secrets or the Admin SDK starts with `import "server-only"`.
 - Server-side Firestore types use the Admin SDK `Timestamp`; never share document types with the client SDK.
-- Firestore access lives in repositories under `lib/db`; actions, services, and routes call
+- Firestore access lives in repositories under `src/lib/db`; actions, services, and routes call
   repositories instead of `adminDb.collection(...)`. Inside transactions, use repository helpers
   that take the transaction object.
 - Use constants for status, role, and channel values; no magic strings in queries or comparisons.
-- Validate env with the zod schemas in `lib/env`; never read `process.env` directly elsewhere.
+- Validate env with the zod schemas in `src/lib/env`; never read `process.env` directly elsewhere.
 - Prefer co-location: route-specific code in `_components`, `_lib`, etc. next to the route;
-  promote to `lib/` or `components/` only after real reuse.
+  promote to `src/lib/` or `src/components/` only after real reuse.
 
-## Commands (available from task 1.3)
+## Commands
 | Command | Purpose |
 |---|---|
-| `pnpm dev` | Dev server for `apps/web` (port 3000) |
+| `pnpm dev` | Dev server (port 3000) |
 | `pnpm lint` | ESLint |
-| `pnpm typecheck` | Type check all apps |
-| `pnpm test` | Vitest unit tests |
-| `pnpm build` | Production build |
+| `pnpm build` | Production build (also type checks) |
+| `pnpm typecheck` | Type check (from task 1.3) |
+| `pnpm test` | Vitest unit tests (from task 1.3) |
 
 ## Reference Docs
 Read only the ones relevant to the task:
@@ -93,8 +96,8 @@ Read only the ones relevant to the task:
 ### Verification
 - Run `pnpm lint`, `pnpm typecheck`, and `pnpm test` after changes; `pnpm build` for routing/config changes.
 - Never run `pnpm build` while `pnpm dev` is running (they share `.next`).
-- Add or update tests in `__tests__/` next to the module when changing logic in `lib/auth`,
-  `lib/payments`, `lib/notifications`, or `lib/db`. Rules and payment-flow changes also need
+- Add or update tests in `__tests__/` next to the module when changing logic in `src/lib/auth`,
+  `src/lib/payments`, `src/lib/notifications`, or `src/lib/db`. Rules and payment-flow changes also need
   emulator tests.
 
 ### Confirm first

@@ -10,12 +10,12 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 - Đánh dấu `[x]` khi task đã được commit.
 - Nếu đang làm mà thấy một task quá lớn, tách nó ra trước khi làm tiếp.
 
-## 1. Workspace và công cụ
+## 1. Dự án và công cụ
 
-- [ ] **1.1 Khung workspace:** `package.json` ở root (`packageManager`, `engines`), `pnpm-workspace.yaml`, `.nvmrc`, `.gitignore`, `.editorconfig`, README tối thiểu.
-- [ ] **1.2 Tạo `apps/web`:** chạy `create-next-app` (TypeScript, Tailwind, App Router, ESLint). Xác nhận `dev` và `build` chạy được. Quyết định giữ TypeScript 7 hay lùi phiên bản.
-- [ ] **1.3 Lint, typecheck, test:** cấu hình ESLint, script typecheck, Vitest kèm một test mẫu. Script ở root chạy cho mọi app.
-- [ ] **1.4 Tài liệu cho agent:** cập nhật `CLAUDE.md` theo code thật và viết `docs/conventions/` (folder structure, server/client, TypeScript).
+- [x] **1.1 Khung repo:** `.nvmrc`, `.editorconfig`, `.gitignore`, README tối thiểu.
+- [ ] **1.2 Tạo app Next.js:** `pnpm create next-app@latest --yes` ở root (cấu trúc phẳng, `src/`), bổ sung `.gitignore`, `engines.node`, `@types/node` ^26. Xác nhận `lint` và `build` chạy được.
+- [ ] **1.3 Lint, typecheck, test:** cấu hình ESLint, script typecheck, Vitest kèm một test mẫu.
+- [ ] **1.4 Tài liệu cho agent:** viết `docs/conventions/` (folder structure, server/client, TypeScript).
 
 ## 2. Khung Next.js
 
@@ -25,13 +25,13 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 ## 3. Firebase và env
 
 - [ ] **3.1 Validate env:** schema zod riêng cho server và client, `.env.example`.
-- [ ] **3.2 Khởi tạo Firebase:** `lib/firebase/admin.ts` (server-only) và `lib/firebase/client.ts`.
+- [ ] **3.2 Khởi tạo Firebase:** `src/lib/firebase/admin.ts` (server-only) và `src/lib/firebase/client.ts`.
 - [ ] **3.3 Emulator và rules:** `firebase.json`, rules mặc định chặn hết, script chạy emulator, cấu hình app trỏ vào emulator khi dev.
 
 ## 4. Auth
 
 - [ ] **4.1 Đăng nhập ở client:** `AuthProvider`, đăng nhập Google, nút đăng nhập/đăng xuất.
-- [ ] **4.2 Session cookie:** `lib/auth/session.ts`, `lib/auth/actions.ts`, đồng bộ cookie trong `AuthProvider` (dựa trên bản đã làm ở dự án cũ).
+- [ ] **4.2 Session cookie:** `src/lib/auth/session.ts`, `src/lib/auth/actions.ts`, đồng bộ cookie trong `AuthProvider` (dựa trên bản đã làm ở dự án cũ).
 - [ ] **4.3 Document user:** tạo `users/{uid}` **phía server** khi tạo session (client không cần quyền ghi `users`), script `make-admin`.
 - [ ] **4.4 Guard:** `requireUser` và `requireAdmin`, redirect từ server ở layout `(protected)` và `(admin)`, kèm unit test.
 
@@ -64,9 +64,9 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 
 ## 9. Cloudflare Worker
 
-- [ ] **9.1 Khung worker:** `apps/worker` với `wrangler`, cron trigger gọi endpoint cron của web, unit test.
+- [ ] **9.1 Khung worker:** `worker/` là package riêng trong pnpm workspace (thêm `packages` vào `pnpm-workspace.yaml`, exclude khỏi `tsconfig.json` ở root), `wrangler`, cron trigger gọi endpoint cron của web, unit test.
 
 ## 10. CI và deploy
 
 - [ ] **10.1 CI:** GitHub Actions chạy lint, typecheck, test và build.
-- [ ] **10.2 Hướng dẫn deploy:** Vercel (region `sin1`, root `apps/web`), Cloudflare (`wrangler deploy`), README hoàn chỉnh.
+- [ ] **10.2 Hướng dẫn deploy:** Vercel (region `sin1`), Cloudflare (`wrangler deploy`), README hoàn chỉnh.

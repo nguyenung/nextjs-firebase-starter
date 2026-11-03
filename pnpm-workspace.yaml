@@ -1,5 +1,3 @@
-packages:
-  - apps/*
-
-# Fail install on a Node version outside engines.node (see .nvmrc)
-engineStrict: true
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
