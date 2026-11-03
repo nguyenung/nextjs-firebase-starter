@@ -1,0 +1,5 @@
+packages:
+  - apps/*
+
+# Fail install on a Node version outside engines.node (see .nvmrc)
+engineStrict: true

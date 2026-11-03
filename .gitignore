@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build output
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Test output
+coverage/
+
+# Env and secrets
+.env*
+!.env.example
+.dev.vars
+*service-account*.json
+
+# Platform tooling
+.vercel/
+.wrangler/
+.firebase/
+firebase-debug*.log
+firestore-debug*.log
+ui-debug*.log
+
+# Logs and OS files
+*.log
+.DS_Store
