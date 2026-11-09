@@ -1,6 +1,7 @@
 import { cert, getApp, getApps, initializeApp } from "firebase-admin/app";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getServerEnv } from "@/lib/env/server";
 import { getAdminApp } from "@/lib/firebase/admin";
 
 vi.mock("firebase-admin/app", () => ({
@@ -9,13 +10,13 @@ vi.mock("firebase-admin/app", () => ({
   getApps: vi.fn(),
   initializeApp: vi.fn(),
 }));
-vi.mock("@/lib/env/server", () => ({
-  getServerEnv: () => ({
-    FIREBASE_PROJECT_ID: "demo-project",
-    FIREBASE_CLIENT_EMAIL: "sa@demo-project.iam.gserviceaccount.com",
-    FIREBASE_PRIVATE_KEY: "private-key",
-  }),
-}));
+vi.mock("@/lib/env/server", () => ({ getServerEnv: vi.fn() }));
+
+const REAL_PROJECT_ENV = {
+  FIREBASE_PROJECT_ID: "demo-project",
+  FIREBASE_CLIENT_EMAIL: "sa@demo-project.iam.gserviceaccount.com",
+  FIREBASE_PRIVATE_KEY: "private-key",
+};
 
 const existingApp = { name: "[DEFAULT]" };
 const newApp = { name: "new" };
@@ -24,6 +25,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getApp).mockReturnValue(existingApp as ReturnType<typeof getApp>);
   vi.mocked(initializeApp).mockReturnValue(newApp as ReturnType<typeof initializeApp>);
+  vi.mocked(getServerEnv).mockReturnValue(REAL_PROJECT_ENV);
 });
 
 describe("getAdminApp", () => {
@@ -39,6 +41,19 @@ describe("getAdminApp", () => {
     expect(initializeApp).toHaveBeenCalledWith(
       expect.objectContaining({ projectId: "demo-project" }),
     );
+  });
+
+  it("initializes without credentials when using the emulator", () => {
+    vi.mocked(getApps).mockReturnValue([]);
+    vi.mocked(getServerEnv).mockReturnValue({
+      FIREBASE_PROJECT_ID: "demo-project",
+      FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
+    });
+
+    getAdminApp();
+
+    expect(initializeApp).toHaveBeenCalledWith({ projectId: "demo-project" });
+    expect(cert).not.toHaveBeenCalled();
   });
 
   it("reuses an existing app instead of initializing twice", () => {

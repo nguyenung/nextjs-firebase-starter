@@ -1,8 +1,8 @@
 import "client-only";
 
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
 
 import { getClientEnv } from "@/lib/env/client";
 
@@ -18,14 +18,32 @@ export function getClientApp(): FirebaseApp {
   });
 }
 
+let clientAuth: Auth | undefined;
+
 export function getClientAuth(): Auth {
-  return getAuth(getClientApp());
+  if (!clientAuth) {
+    clientAuth = getAuth(getClientApp());
+    const emulatorHost = getClientEnv().NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST;
+    // Must be connected once, before the first auth call
+    if (emulatorHost) connectAuthEmulator(clientAuth, `http://${emulatorHost}`, { disableWarnings: true });
+  }
+  return clientAuth;
 }
+
+let clientDb: Firestore | undefined;
 
 /**
  * Client Firestore, restricted by security rules. Use it only for the realtime order-status
  * listener on the payment page; all other reads and writes go through the server.
  */
 export function getClientDb(): Firestore {
-  return getFirestore(getClientApp());
+  if (!clientDb) {
+    clientDb = getFirestore(getClientApp());
+    const emulatorHost = getClientEnv().NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST;
+    if (emulatorHost) {
+      const [host, port] = emulatorHost.split(":");
+      connectFirestoreEmulator(clientDb, host, Number(port));
+    }
+  }
+  return clientDb;
 }

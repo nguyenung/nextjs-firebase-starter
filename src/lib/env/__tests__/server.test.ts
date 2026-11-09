@@ -38,6 +38,25 @@ describe("parseServerEnv", () => {
     );
   });
 
+  it.each(["FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY"])(
+    "requires %s when not using the emulator",
+    (key) => {
+      expect(() => parseServerEnv({ ...VALID, [key]: undefined })).toThrow(
+        `Invalid server environment variables: ${key}`,
+      );
+    },
+  );
+
+  it("does not require service account credentials when using the emulator", () => {
+    const env = parseServerEnv({
+      FIREBASE_PROJECT_ID: "demo-project",
+      FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
+    });
+
+    expect(env).toMatchObject({ FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080" });
+    expect(env.FIREBASE_PRIVATE_KEY).toBeUndefined();
+  });
+
   it("never includes secret values in the error", () => {
     const secret = "super-secret-value";
     expect(() =>

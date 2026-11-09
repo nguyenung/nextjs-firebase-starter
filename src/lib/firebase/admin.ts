@@ -14,6 +14,11 @@ export function getAdminApp(): App {
   if (getApps().length > 0) return getApp();
 
   const env = getServerEnv();
+  // The emulators accept any project without credentials; the SDK finds them via *_EMULATOR_HOST
+  if (env.FIRESTORE_EMULATOR_HOST) {
+    return initializeApp({ projectId: env.FIREBASE_PROJECT_ID });
+  }
+
   return initializeApp({
     projectId: env.FIREBASE_PROJECT_ID,
     credential: cert({

@@ -12,7 +12,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "emulators": "firebase emulators:start --project demo-firebase-starter --import .firebase/emulator-data --export-on-exit"
   },
   "dependencies": {
     "client-only": "^0.0.1",
@@ -32,6 +33,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.3",
+    "firebase-tools": "^15.34.2",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^5.0.5"

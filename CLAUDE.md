@@ -59,6 +59,12 @@ Check the code before assuming a file or script exists.
 | `pnpm test` | Vitest unit tests (`src/**/__tests__/**/*.test.ts`) |
 | `pnpm test:watch` | Vitest in watch mode |
 | `pnpm build` | Production build |
+| `pnpm emulators` | Firebase Auth + Firestore emulators (project `demo-firebase-starter`, UI on port 4000); data persists in `.firebase/emulator-data` |
+
+## Environment
+Copy `.env.example` to `.env.local`: its defaults point the app at the local emulators, so
+development needs no real Firebase project. Production uses service account credentials and
+must not set any `*_EMULATOR_HOST` variable.
 
 ## Reference Docs
 Read only the ones relevant to the task:

@@ -5,3 +5,5 @@ allowBuilds:
   "@firebase/util": false
   # Only prints a version-scheme warning
   protobufjs: false
+  # Optional native regex for Firebase Hosting (superstatic); emulators do not need it
+  re2: false

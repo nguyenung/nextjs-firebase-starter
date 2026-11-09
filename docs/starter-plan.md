@@ -101,13 +101,14 @@ Dự kiến cho các task sau (npm, 2026-10-29; kiểm tra lại khi cài):
 
 | Gói | Phiên bản | Node yêu cầu |
 |---|---|---|
-| firebase | 13.1.0 | |
-| firebase-admin | 14.5.0 | >= 22 |
+| firebase | 13.1.0 (đã cài ở task 3.2) | |
+| firebase-admin | 14.5.0 (đã cài ở task 3.2) | >= 22 |
 | resend | 6.35.0 | |
-| zod | 4.6.7 | |
-| vitest | 5.0.5 | ^22.12, ^24 hoặc >= 26 |
+| zod | 4.6.7 (đã cài ở task 3.1) | |
+| vitest | 5.0.5 (đã cài ở task 1.3) | ^22.12, ^24 hoặc >= 26 |
 | wrangler | 4.155.0 | >= 22 |
 | @firebase/rules-unit-testing | 6.0.0 | |
+| firebase-tools (devDependency, emulator) | 15.34.2 (đã cài ở task 3.3) | |
 
 **Node:** 26 LTS (bản mới nhất 26.13.0, vào LTS ngày 2026-10-28). Đáp ứng yêu cầu của mọi gói ở trên. Phải dùng bản >= 26.12.1 vì các bản trước dính lỗ hổng Brotli (CVE-2026-111497).
 
