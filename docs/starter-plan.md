@@ -107,7 +107,7 @@ Dự kiến cho các task sau (npm, 2026-10-29; kiểm tra lại khi cài):
 | zod | 4.6.7 (đã cài ở task 3.1) | |
 | vitest | 5.0.5 (đã cài ở task 1.3) | ^22.12, ^24 hoặc >= 26 |
 | wrangler | 4.155.0 | >= 22 |
-| @firebase/rules-unit-testing | 6.0.0 | |
+| @firebase/rules-unit-testing | 6.0.0 (đã cài ở task 5.2) | |
 | firebase-tools (devDependency, emulator) | 15.34.2 (đã cài ở task 3.3) | |
 
 **Node:** 26 LTS (bản mới nhất 26.13.0, vào LTS ngày 2026-10-28). Đáp ứng yêu cầu của mọi gói ở trên. Phải dùng bản >= 26.12.1 vì các bản trước dính lỗ hổng Brotli (CVE-2026-111497).

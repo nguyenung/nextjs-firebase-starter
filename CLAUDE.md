@@ -58,6 +58,7 @@ Check the code before assuming a file or script exists.
 | `pnpm typecheck` | Generate Next route types, then `tsc --noEmit` |
 | `pnpm test` | Vitest unit tests (`src/**/__tests__/**/*.test.ts`) |
 | `pnpm test:watch` | Vitest in watch mode |
+| `pnpm test:emulator` | Integration and Firestore rules tests (`*.emulator.test.ts`); needs `pnpm emulators` running, uses project `demo-firebase-starter-test` |
 | `pnpm build` | Production build |
 | `pnpm emulators` | Firebase Auth + Firestore emulators (project `demo-firebase-starter`, UI on port 4000); data persists in `.firebase/emulator-data` |
 
@@ -112,7 +113,7 @@ Read only the ones relevant to the task:
   It can run alongside `pnpm dev` (dev writes to `.next/dev`, build to `.next`).
 - Add or update tests in `__tests__/` next to the module when changing logic in `src/lib/auth`,
   `src/lib/payments`, `src/lib/notifications`, or `src/lib/db`. Rules and payment-flow changes also need
-  emulator tests.
+  emulator tests (`pnpm test:emulator`).
 
 ### Confirm first
 A request that names the work counts as confirmation for that work, including the installs and

@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
@@ -8,6 +8,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/__tests__/**/*.test.ts"],
+    // Emulator tests run separately with `pnpm test:emulator` (vitest.emulator.config.mts)
+    exclude: [...configDefaults.exclude, "**/*.emulator.test.ts"],
     setupFiles: ["./vitest.setup.ts"],
   },
 });

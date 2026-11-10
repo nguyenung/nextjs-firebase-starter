@@ -1,0 +1,82 @@
+import { readFileSync } from "node:fs";
+
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from "@firebase/rules-unit-testing";
+import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+
+import { getServerEnv } from "@/lib/env/server";
+
+let testEnv: RulesTestEnvironment;
+
+beforeAll(async () => {
+  // Host comes from FIRESTORE_EMULATOR_HOST (vitest.emulator.config.mts)
+  testEnv = await initializeTestEnvironment({
+    projectId: getServerEnv().FIREBASE_PROJECT_ID,
+    firestore: { rules: readFileSync("firebase/firestore.rules", "utf8") },
+  });
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await db.doc("orders/DH-ALICE").set({ orderCode: "DH-ALICE", userId: "alice", amount: 199000 });
+    await db.doc("users/alice").set({ email: "alice@example.com", role: "user" });
+    await db.doc("settings/site").set({ sendUserPaymentEmail: true });
+  });
+});
+
+afterAll(async () => {
+  await testEnv.cleanup();
+});
+
+function asAlice() {
+  return testEnv.authenticatedContext("alice").firestore();
+}
+
+describe("orders", () => {
+  it("lets the owner read their order", async () => {
+    await assertSucceeds(asAlice().doc("orders/DH-ALICE").get());
+  });
+
+  it("denies another signed-in user", async () => {
+    await assertFails(testEnv.authenticatedContext("bob").firestore().doc("orders/DH-ALICE").get());
+  });
+
+  it("denies signed-out visitors", async () => {
+    await assertFails(testEnv.unauthenticatedContext().firestore().doc("orders/DH-ALICE").get());
+  });
+
+  it("denies reading an order that does not exist", async () => {
+    await assertFails(asAlice().doc("orders/DH-MISSING").get());
+  });
+
+  it("denies queries, even over the owner's own orders", async () => {
+    await assertFails(asAlice().collection("orders").where("userId", "==", "alice").get());
+  });
+
+  it("denies every write from the client, including to the owner's order", async () => {
+    const order = asAlice().doc("orders/DH-ALICE");
+    await assertFails(order.update({ status: "paid" }));
+    await assertFails(order.delete());
+    await assertFails(asAlice().doc("orders/DH-NEW").set({ userId: "alice" }));
+  });
+});
+
+describe("other collections", () => {
+  it("denies reading the user's own users document", async () => {
+    await assertFails(asAlice().doc("users/alice").get());
+  });
+
+  it("denies writing users, which would allow granting the admin role", async () => {
+    await assertFails(asAlice().doc("users/alice").set({ role: "admin" }));
+  });
+
+  it("denies reading settings", async () => {
+    await assertFails(asAlice().doc("settings/site").get());
+  });
+});

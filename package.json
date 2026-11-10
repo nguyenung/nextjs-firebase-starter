@@ -13,6 +13,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:emulator": "vitest run --config vitest.emulator.config.mts",
     "emulators": "firebase emulators:start --project demo-firebase-starter --import .firebase/emulator-data --export-on-exit"
   },
   "dependencies": {
@@ -27,6 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^26",
     "@types/react": "^19",

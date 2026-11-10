@@ -73,7 +73,10 @@ Route-specific logic does not belong here; keep it in the route's `_lib/`.
 
 - Unit tests live in `__tests__/` next to the module: `src/lib/payments/sepay/__tests__/verify.test.ts`.
 - File name: `<module>.test.ts`.
-- Emulator integration and rules tests use a separate Vitest config (task 5.2).
+- Emulator integration and rules tests are named `<module>.emulator.test.ts` and run with
+  `pnpm test:emulator` (`vitest.emulator.config.mts`), not with `pnpm test`. Rules tests live in
+  `firebase/__tests__/`. They use the project `demo-firebase-starter-test`, separate from the
+  development data, and need `pnpm emulators` running.
 
 ## File naming
 
