@@ -2,12 +2,12 @@ import { FieldValue } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { USER_ROLE } from "@/lib/db/types";
-import { createUserIfMissing } from "@/lib/db/user-repository";
+import { createUserIfMissing, getUserById } from "@/lib/db/user-repository";
 import { getAdminDb } from "@/lib/firebase/admin";
 
 vi.mock("@/lib/firebase/admin", () => ({ getAdminDb: vi.fn() }));
 
-const docRef = { create: vi.fn() };
+const docRef = { create: vi.fn(), get: vi.fn() };
 const collection = { doc: vi.fn(() => docRef) };
 const db = { collection: vi.fn(() => collection) };
 
@@ -43,5 +43,21 @@ describe("createUserIfMissing", () => {
     docRef.create.mockRejectedValue(Object.assign(new Error("UNAVAILABLE"), { code: 14 }));
 
     await expect(createUserIfMissing(user)).rejects.toThrow("UNAVAILABLE");
+  });
+});
+
+describe("getUserById", () => {
+  it("returns the stored document", async () => {
+    const stored = { email: "a@example.com", name: "An", role: USER_ROLE.ADMIN };
+    docRef.get.mockResolvedValue({ exists: true, data: () => stored });
+
+    await expect(getUserById("user-1")).resolves.toEqual(stored);
+    expect(collection.doc).toHaveBeenCalledWith("user-1");
+  });
+
+  it("returns null when the document does not exist", async () => {
+    docRef.get.mockResolvedValue({ exists: false, data: () => undefined });
+
+    await expect(getUserById("missing")).resolves.toBeNull();
   });
 });

@@ -29,6 +29,13 @@ Every exported action:
 4. Returns a serializable result (`{ success: true, ... } | { success: false, error }`) instead of
    throwing for expected failures.
 
+## Protected pages
+
+- The `(protected)` and `(admin)` layouts redirect on the server as a first gate, but layouts do not
+  re-render on client navigation. Every protected page also calls `requireUser()` / `requireAdmin()`.
+- Guarded pages export `instant = false`: the guard redirects signed-out visitors, so Cache
+  Components cannot validate instant navigation for them.
+
 ## Layering
 
 ```txt

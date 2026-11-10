@@ -38,6 +38,14 @@ export async function createUserIfMissing(user: NewUser): Promise<boolean> {
   }
 }
 
+export async function getUserById(uid: string): Promise<UserDocument | null> {
+  const snapshot = await getAdminDb().collection(USERS_COLLECTION).doc(uid).get();
+  if (!snapshot.exists) return null;
+
+  // Only the server writes `users` (see createUserIfMissing), so the stored shape is trusted
+  return snapshot.data() as UserDocument;
+}
+
 function isAlreadyExists(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === ALREADY_EXISTS;
 }
