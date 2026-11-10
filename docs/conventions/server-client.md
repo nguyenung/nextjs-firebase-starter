@@ -66,6 +66,13 @@ second entry point needs it or it wraps an external provider.
 - Keep them thin: no business rules, workflows, or route-specific behavior.
 - Name methods after the data operation: `getOrderByCode()`, `createOrder()`, `updateOrder()`.
   Feature names (`createCheckoutOrder()`) belong in actions or domain modules.
+- One file per collection: `src/lib/db/<collection>-repository.ts`, with the collection name as a
+  module constant. Document types and their constants live in `src/lib/db/types.ts`.
+- Reads cast `snapshot.data()` to the document type once, inside the repository, with a comment:
+  only the server writes these collections, so the stored shape is trusted.
+- Writes set `createdAt` / `updatedAt` with `FieldValue.serverTimestamp()`. Creates use
+  `create()` (never overwrite) and report an existing document via `isAlreadyExistsError()`.
+- Add a method when a task needs it; there is no generic base repository.
 
 ### Transactions
 

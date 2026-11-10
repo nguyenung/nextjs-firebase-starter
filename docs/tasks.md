@@ -33,7 +33,7 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 - [x] **4.1 Đăng nhập ở client:** `AuthProvider`, đăng nhập Google, nút đăng nhập/đăng xuất.
 - [ ] **4.2 Session cookie:** `src/lib/auth/session.ts`, `src/lib/auth/actions.ts`, đồng bộ cookie trong `AuthProvider` (dựa trên bản đã làm ở dự án cũ).
 - [x] **4.3 Document user:** tạo `users/{uid}` **phía server** khi tạo session (client không cần quyền ghi `users`). Script `make-admin` tạm hoãn.
-- [ ] **4.4 Guard:** `requireUser` và `requireAdmin`, redirect từ server ở layout `(protected)` và `(admin)`, kèm unit test.
+- [x] **4.4 Guard:** `requireUser` và `requireAdmin`, redirect từ server ở layout `(protected)` và `(admin)`, kèm unit test.
 
 ## 5. Dữ liệu và rules
 

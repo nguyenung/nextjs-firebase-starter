@@ -1,0 +1,61 @@
+import "server-only";
+
+import { FieldValue, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
+
+import { isAlreadyExistsError } from "@/lib/db/firestore-errors";
+import { ORDER_STATUS, type OrderDocument } from "@/lib/db/types";
+import { getAdminDb } from "@/lib/firebase/admin";
+
+const ORDERS_COLLECTION = "orders";
+
+export type NewOrder = Pick<OrderDocument, "orderCode" | "userId" | "productCode" | "amount">;
+
+/** Fields a payment may change; `updatedAt` is always set by the repository. */
+export type OrderPaymentPatch = Partial<Pick<OrderDocument, "paidAmount" | "status" | "paidAt">>;
+
+function orderRef(orderCode: string) {
+  return getAdminDb().collection(ORDERS_COLLECTION).doc(orderCode);
+}
+
+/**
+ * Creates `orders/{orderCode}` as a pending, unpaid order. Never overwrites: when the code is
+ * already taken it returns "already_exists" so the caller can retry with a new code.
+ */
+export async function createOrder(order: NewOrder): Promise<"created" | "already_exists"> {
+  const data: WithFieldValue<OrderDocument> = {
+    ...order,
+    paidAmount: 0,
+    status: ORDER_STATUS.PENDING,
+    paidAt: null,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+
+  try {
+    await orderRef(order.orderCode).create(data);
+    return "created";
+  } catch (error) {
+    if (isAlreadyExistsError(error)) return "already_exists";
+    throw error;
+  }
+}
+
+export async function getOrderByCode(orderCode: string): Promise<OrderDocument | null> {
+  const snapshot = await orderRef(orderCode).get();
+  // Only the server writes `orders`, so the stored shape is trusted
+  return snapshot.exists ? (snapshot.data() as OrderDocument) : null;
+}
+
+export async function getOrderByCodeInTransaction(
+  tx: Transaction,
+  orderCode: string,
+): Promise<OrderDocument | null> {
+  const snapshot = await tx.get(orderRef(orderCode));
+  // Only the server writes `orders`, so the stored shape is trusted
+  return snapshot.exists ? (snapshot.data() as OrderDocument) : null;
+}
+
+/** Updates an existing order inside a transaction; fails the transaction if it does not exist. */
+export function updateOrderInTransaction(tx: Transaction, orderCode: string, patch: OrderPaymentPatch): void {
+  tx.update(orderRef(orderCode), { ...patch, updatedAt: FieldValue.serverTimestamp() });
+}

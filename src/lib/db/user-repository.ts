@@ -2,13 +2,11 @@ import "server-only";
 
 import { FieldValue, type WithFieldValue } from "firebase-admin/firestore";
 
-import { getAdminDb } from "@/lib/firebase/admin";
+import { isAlreadyExistsError } from "@/lib/db/firestore-errors";
 import { USER_ROLE, type UserDocument } from "@/lib/db/types";
+import { getAdminDb } from "@/lib/firebase/admin";
 
 const USERS_COLLECTION = "users";
-
-// gRPC status returned by `DocumentReference.create()` when the document exists
-const ALREADY_EXISTS = 6;
 
 type NewUser = {
   uid: string;
@@ -33,7 +31,7 @@ export async function createUserIfMissing(user: NewUser): Promise<boolean> {
     await getAdminDb().collection(USERS_COLLECTION).doc(user.uid).create(data);
     return true;
   } catch (error) {
-    if (isAlreadyExists(error)) return false;
+    if (isAlreadyExistsError(error)) return false;
     throw error;
   }
 }
@@ -44,8 +42,4 @@ export async function getUserById(uid: string): Promise<UserDocument | null> {
 
   // Only the server writes `users` (see createUserIfMissing), so the stored shape is trusted
   return snapshot.data() as UserDocument;
-}
-
-function isAlreadyExists(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === ALREADY_EXISTS;
 }
