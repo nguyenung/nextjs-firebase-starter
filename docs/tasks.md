@@ -26,11 +26,11 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 
 - [x] **3.1 Validate env:** schema zod riêng cho server và client, `.env.example`.
 - [x] **3.2 Khởi tạo Firebase:** `src/lib/firebase/admin.ts` (server-only) và `src/lib/firebase/client.ts`.
-- [ ] **3.3 Emulator và rules:** `firebase.json`, rules mặc định chặn hết, script chạy emulator, cấu hình app trỏ vào emulator khi dev.
+- [x] **3.3 Emulator và rules:** `firebase.json`, rules mặc định chặn hết, script chạy emulator, cấu hình app trỏ vào emulator khi dev.
 
 ## 4. Auth
 
-- [ ] **4.1 Đăng nhập ở client:** `AuthProvider`, đăng nhập Google, nút đăng nhập/đăng xuất.
+- [x] **4.1 Đăng nhập ở client:** `AuthProvider`, đăng nhập Google, nút đăng nhập/đăng xuất.
 - [ ] **4.2 Session cookie:** `src/lib/auth/session.ts`, `src/lib/auth/actions.ts`, đồng bộ cookie trong `AuthProvider` (dựa trên bản đã làm ở dự án cũ).
 - [ ] **4.3 Document user:** tạo `users/{uid}` **phía server** khi tạo session (client không cần quyền ghi `users`), script `make-admin`.
 - [ ] **4.4 Guard:** `requireUser` và `requireAdmin`, redirect từ server ở layout `(protected)` và `(admin)`, kèm unit test.

@@ -1,6 +1,7 @@
 import { Flame, UserRound } from "lucide-react";
 import Link from "next/link";
 
+import { AuthButton } from "@/components/AuthButton";
 import { buttonClasses } from "@/components/Button";
 import { Container } from "@/components/Container";
 
@@ -12,12 +13,12 @@ export function Header() {
           <Flame className="size-5" aria-hidden />
           Firebase Starter
         </Link>
-        {/* TODO(task 4.1): show sign-in / sign-out based on the auth state */}
-        <nav>
+        <nav className="flex items-center gap-2">
           <Link href="/account" className={buttonClasses({ variant: "ghost", size: "sm" })}>
             <UserRound className="size-4" aria-hidden />
             Tài khoản
           </Link>
+          <AuthButton />
         </nav>
       </Container>
     </header>

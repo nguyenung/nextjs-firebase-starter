@@ -7,8 +7,8 @@ a minimal user dashboard, and a minimal admin area (stats, order list, settings)
 
 Stack: Next.js (App Router) + TypeScript + Tailwind, Firebase Auth + Firestore,
 Resend email, Telegram messages, Cloudflare Worker cron, hosted on Vercel.
-Use **pnpm** only; never npm or yarn. Node 26 (`.nvmrc`); the shell default is Node 20,
-so run `source ~/.nvm/nvm.sh && nvm use` before Node commands.
+Use **pnpm** only; never npm or yarn. Node 26 (`.nvmrc`, also the nvm default). Non-interactive
+shells may not load nvm, so run `source ~/.nvm/nvm.sh && nvm use` before Node commands.
 
 Reference project: `~/Learning/ai/workshop`. Port ideas and tested code from it, but do not
 copy its structure blindly and never modify it unless asked.
