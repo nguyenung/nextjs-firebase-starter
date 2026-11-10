@@ -10,14 +10,31 @@ export const SESSION_COOKIE_NAME = "session";
 // Firebase accepts 5 minutes to 2 weeks
 const SESSION_MAX_AGE_SECONDS = 5 * 24 * 60 * 60;
 
+export type VerifiedIdToken = {
+  uid: string;
+  email: string | null;
+  name: string | null;
+};
+
+/** Verifies a Firebase ID token and returns its identity claims. Throws if the token is invalid. */
+export async function verifyIdToken(idToken: string): Promise<VerifiedIdToken> {
+  const decoded = await getAdminAuth().verifyIdToken(idToken);
+  // `name` is a provider claim, typed loosely on DecodedIdToken
+  const name: unknown = decoded.name;
+
+  return {
+    uid: decoded.uid,
+    email: decoded.email ?? null,
+    name: typeof name === "string" ? name : null,
+  };
+}
+
 /**
- * Exchanges a Firebase ID token for an httpOnly session cookie and sets it on the response.
- * Must be called from a Server Action or Route Handler. Throws if the ID token is invalid.
+ * Exchanges a verified Firebase ID token for an httpOnly session cookie and sets it on the
+ * response. Must be called from a Server Action or Route Handler.
  */
-export async function createSessionCookie(idToken: string): Promise<string> {
-  const auth = getAdminAuth();
-  const { uid } = await auth.verifyIdToken(idToken);
-  const sessionCookie = await auth.createSessionCookie(idToken, {
+export async function setSessionCookie(idToken: string): Promise<void> {
+  const sessionCookie = await getAdminAuth().createSessionCookie(idToken, {
     expiresIn: SESSION_MAX_AGE_SECONDS * 1000,
   });
 
@@ -29,8 +46,6 @@ export async function createSessionCookie(idToken: string): Promise<string> {
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
   });
-
-  return uid;
 }
 
 export async function clearSessionCookie(): Promise<void> {

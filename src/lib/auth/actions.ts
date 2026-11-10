@@ -2,7 +2,8 @@
 
 import { z } from "zod";
 
-import { clearSessionCookie, createSessionCookie, getSessionUserId } from "@/lib/auth/session";
+import { clearSessionCookie, getSessionUserId, setSessionCookie, verifyIdToken } from "@/lib/auth/session";
+import { createUserIfMissing } from "@/lib/db/user-repository";
 
 // Session lifecycle actions called by AuthProvider. They are the sign-in endpoints themselves,
 // so unlike other actions they do not require an existing session.
@@ -20,8 +21,11 @@ export async function createSession(
   if (!parsed.success) return { success: false, error: "Invalid ID token" };
 
   try {
-    const userId = await createSessionCookie(parsed.data);
-    return { success: true, userId };
+    const identity = await verifyIdToken(parsed.data);
+    // Create the user document before the cookie, so every session has a `users/{uid}` document
+    await createUserIfMissing(identity);
+    await setSessionCookie(parsed.data);
+    return { success: true, userId: identity.uid };
   } catch (error) {
     console.error("[auth] Failed to create session:", error);
     return { success: false, error: "Could not create session" };

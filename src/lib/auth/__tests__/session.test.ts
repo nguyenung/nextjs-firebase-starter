@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   clearSessionCookie,
-  createSessionCookie,
   getSessionUserId,
   SESSION_COOKIE_NAME,
+  setSessionCookie,
+  verifyIdToken,
 } from "@/lib/auth/session";
 import { getAdminAuth } from "@/lib/firebase/admin";
 
@@ -25,12 +26,35 @@ beforeEach(() => {
   vi.mocked(getAdminAuth).mockReturnValue(adminAuth as unknown as ReturnType<typeof getAdminAuth>);
 });
 
-describe("createSessionCookie", () => {
-  it("exchanges a valid ID token for an httpOnly session cookie", async () => {
+describe("verifyIdToken", () => {
+  it("returns the identity claims of a valid ID token", async () => {
+    adminAuth.verifyIdToken.mockResolvedValue({ uid: "user-1", email: "a@example.com", name: "An" });
+
+    await expect(verifyIdToken("id-token")).resolves.toEqual({
+      uid: "user-1",
+      email: "a@example.com",
+      name: "An",
+    });
+  });
+
+  it("maps missing claims to null", async () => {
     adminAuth.verifyIdToken.mockResolvedValue({ uid: "user-1" });
+
+    await expect(verifyIdToken("id-token")).resolves.toEqual({ uid: "user-1", email: null, name: null });
+  });
+
+  it("throws when the ID token is invalid", async () => {
+    adminAuth.verifyIdToken.mockRejectedValue(new Error("auth/argument-error"));
+
+    await expect(verifyIdToken("bad-token")).rejects.toThrow();
+  });
+});
+
+describe("setSessionCookie", () => {
+  it("exchanges the ID token for an httpOnly session cookie", async () => {
     adminAuth.createSessionCookie.mockResolvedValue("session-value");
 
-    await expect(createSessionCookie("id-token")).resolves.toBe("user-1");
+    await setSessionCookie("id-token");
 
     expect(adminAuth.createSessionCookie).toHaveBeenCalledWith("id-token", {
       expiresIn: 5 * 24 * 60 * 60 * 1000,
@@ -42,11 +66,10 @@ describe("createSessionCookie", () => {
     );
   });
 
-  it("sets no cookie when the ID token is invalid", async () => {
-    adminAuth.verifyIdToken.mockRejectedValue(new Error("auth/argument-error"));
+  it("sets no cookie when Firebase rejects the ID token", async () => {
+    adminAuth.createSessionCookie.mockRejectedValue(new Error("auth/invalid-id-token"));
 
-    await expect(createSessionCookie("bad-token")).rejects.toThrow();
-    expect(adminAuth.createSessionCookie).not.toHaveBeenCalled();
+    await expect(setSessionCookie("bad-token")).rejects.toThrow();
     expect(cookieStore.set).not.toHaveBeenCalled();
   });
 });
