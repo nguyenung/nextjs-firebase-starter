@@ -90,7 +90,7 @@ Do `pnpm create next-app@latest --yes` sinh ra (2026-11-03):
 | Gói | Phiên bản |
 |---|---|
 | pnpm | 12.16.1 |
-| next / eslint-config-next | 16.4.3 |
+| next / eslint-config-next | 16.4.6 (nâng từ 16.4.3 vì cảnh báo bảo mật, 2026-11-17) |
 | react / react-dom | 19.3.0 |
 | tailwindcss | ^4 (4.3.3) |
 | typescript | ^5 (5.9.3) |

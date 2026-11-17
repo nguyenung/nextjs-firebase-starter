@@ -43,7 +43,7 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 ## 6. Thông báo
 
 - [x] **6.1 Outbox:** model `notificationJobs`, hàm ghi job trong transaction, unit test.
-- [ ] **6.2 Email:** interface `EmailProvider`, adapter Resend, template mẫu, unit test.
+- [x] **6.2 Email:** interface `EmailProvider`, adapter Resend, template mẫu, unit test.
 - [ ] **6.3 Message:** interface `MessageProvider`, adapter Telegram, unit test.
 - [ ] **6.4 Processor:** lấy job, chọn provider theo kênh, retry, dry-run, endpoint `/api/cron/notifications` có `CRON_SECRET`, unit test.
 
