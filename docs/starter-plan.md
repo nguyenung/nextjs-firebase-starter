@@ -103,7 +103,7 @@ Dự kiến cho các task sau (npm, 2026-10-29; kiểm tra lại khi cài):
 |---|---|---|
 | firebase | 13.1.0 (đã cài ở task 3.2) | |
 | firebase-admin | 14.5.0 (đã cài ở task 3.2) | >= 22 |
-| resend | 6.35.0 | |
+| resend | 6.38.1 (đã cài ở task 6.2) | |
 | zod | 4.6.7 (đã cài ở task 3.1) | |
 | vitest | 5.0.5 (đã cài ở task 1.3) | ^22.12, ^24 hoặc >= 26 |
 | wrangler | 4.155.0 | >= 22 |
