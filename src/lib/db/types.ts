@@ -54,3 +54,55 @@ export type SiteSettings = {
 export type SiteSettingsDocument = SiteSettings & {
   updatedAt: Timestamp;
 };
+
+export const NOTIFICATION_CHANNEL = {
+  EMAIL: "email",
+  MESSAGE: "message",
+} as const;
+
+export type NotificationChannel = (typeof NOTIFICATION_CHANNEL)[keyof typeof NOTIFICATION_CHANNEL];
+
+export const NOTIFICATION_JOB_STATUS = {
+  /** Waiting to be sent, including retries after a failed attempt. */
+  QUEUED: "queued",
+  /** Claimed by a processor run until `lockedUntil`. */
+  PROCESSING: "processing",
+  SENT: "sent",
+  /** Processed in dry-run mode: rendered but not handed to the provider. */
+  DRY_RUN: "dry_run",
+  /** Gave up after the maximum number of attempts. */
+  FAILED: "failed",
+} as const;
+
+export type NotificationJobStatus = (typeof NOTIFICATION_JOB_STATUS)[keyof typeof NOTIFICATION_JOB_STATUS];
+
+export const NOTIFICATION_TEMPLATE = {
+  /** Email to the user when their payment is received. */
+  PAYMENT_RECEIVED: "payment_received",
+  /** Message to the admin chat when a payment is received. */
+  ADMIN_PAYMENT_RECEIVED: "admin_payment_received",
+} as const;
+
+export type NotificationTemplate = (typeof NOTIFICATION_TEMPLATE)[keyof typeof NOTIFICATION_TEMPLATE];
+
+/**
+ * `notificationJobs/{jobId}`: the outbox shared by all channels. Jobs are written in the same
+ * transaction as the change they report and sent later by the cron processor.
+ */
+export type NotificationJobDocument = {
+  channel: NotificationChannel;
+  template: NotificationTemplate;
+  /** Email address for the email channel; null for the message channel sends to the admin chat. */
+  to: string | null;
+  /** Template variables. */
+  data: Record<string, string | number>;
+  status: NotificationJobStatus;
+  attemptCount: number;
+  /** Earliest time the processor may (re)try the job. */
+  nextAttemptAt: Timestamp;
+  lockedUntil: Timestamp | null;
+  lastError: string | null;
+  sentAt: Timestamp | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};

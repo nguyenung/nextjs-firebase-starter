@@ -38,7 +38,7 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 ## 5. Dữ liệu và rules
 
 - [x] **5.1 Tầng dữ liệu:** kiểu dữ liệu phía server (dùng `Timestamp` của admin SDK), quy ước repository, repository `orders` và `settings`.
-- [ ] **5.2 Rules và test trên emulator:** cho user đọc order của chính mình (phục vụ realtime). Cấu hình Vitest riêng cho integration test và test rules.
+- [x] **5.2 Rules và test trên emulator:** cho user đọc order của chính mình (phục vụ realtime). Cấu hình Vitest riêng cho integration test và test rules.
 
 ## 6. Thông báo
 
