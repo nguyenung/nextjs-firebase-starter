@@ -27,7 +27,6 @@ describe("createNotificationJobInTransaction", () => {
       status: NOTIFICATION_JOB_STATUS.QUEUED,
       attemptCount: 0,
       nextAttemptAt: FieldValue.serverTimestamp(),
-      lockedUntil: null,
       lastError: null,
       sentAt: null,
       createdAt: FieldValue.serverTimestamp(),

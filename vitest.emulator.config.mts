@@ -15,7 +15,7 @@ export default defineConfig({
     fileParallelism: false,
     env: {
       FIREBASE_PROJECT_ID: "demo-firebase-starter-test",
-      FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
+      FIRESTORE_EMULATOR_HOST: "127.0.0.1:8082",
       FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
     },
   },

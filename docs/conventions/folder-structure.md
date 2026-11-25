@@ -15,6 +15,7 @@ src/
   components/   # components reused across unrelated routes
   lib/          # cross-route modules: integrations, data access, auth
 worker/         # Cloudflare Worker (separate pnpm package)
+scripts/        # local dev scripts run with Node directly (`node --env-file=.env.local`)
 firebase/       # Firestore rules and indexes
 docs/
 ```

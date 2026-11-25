@@ -57,6 +57,34 @@ describe("parseServerEnv", () => {
     expect(env.FIREBASE_PRIVATE_KEY).toBeUndefined();
   });
 
+  it("keeps notification channels in dry-run mode by default", () => {
+    expect(parseServerEnv(VALID)).toMatchObject({ EMAIL_DELIVERY_ENABLED: false, TELEGRAM_DELIVERY_ENABLED: false });
+  });
+
+  it.each([
+    ["EMAIL_DELIVERY_ENABLED", "RESEND_API_KEY, EMAIL_FROM"],
+    ["TELEGRAM_DELIVERY_ENABLED", "TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID"],
+  ])("requires the channel config when %s is true", (flag, keys) => {
+    expect(() => parseServerEnv({ ...VALID, [flag]: "true" })).toThrow(
+      `Invalid server environment variables: ${keys}`,
+    );
+  });
+
+  it("enables a channel that has its config", () => {
+    const env = parseServerEnv({
+      ...VALID,
+      TELEGRAM_DELIVERY_ENABLED: "true",
+      TELEGRAM_BOT_TOKEN: "123:abc",
+      TELEGRAM_CHAT_ID: "-100200",
+    });
+
+    expect(env.TELEGRAM_DELIVERY_ENABLED).toBe(true);
+  });
+
+  it("rejects a short CRON_SECRET", () => {
+    expect(() => parseServerEnv({ ...VALID, CRON_SECRET: "short" })).toThrow("CRON_SECRET");
+  });
+
   it("never includes secret values in the error", () => {
     const secret = "super-secret-value";
     expect(() =>

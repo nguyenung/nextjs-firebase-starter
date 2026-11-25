@@ -17,13 +17,30 @@ const serverEnvSchema = z
     // Set only for local development; the Admin SDK reads these and talks to the emulators
     FIRESTORE_EMULATOR_HOST: z.string().min(1).optional(),
     FIREBASE_AUTH_EMULATOR_HOST: z.string().min(1).optional(),
+
+    // Bearer token the cron caller sends to /api/cron/*; when unset, cron endpoints reject every call
+    CRON_SECRET: z.string().min(32).optional(),
+
+    // Notification delivery: each channel runs in dry-run mode unless explicitly enabled
+    EMAIL_DELIVERY_ENABLED: z.stringbool().default(false),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    /** Sender, e.g. `Firebase Starter <noreply@example.com>`; the domain must be verified in Resend. */
+    EMAIL_FROM: z.string().min(1).optional(),
+    TELEGRAM_DELIVERY_ENABLED: z.stringbool().default(false),
+    TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
+    TELEGRAM_CHAT_ID: z.string().min(1).optional(),
   })
   .superRefine((env, ctx) => {
-    if (env.FIRESTORE_EMULATOR_HOST) return;
+    const requireKeys = (keys: readonly (keyof typeof env)[]) => {
+      for (const key of keys) {
+        if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "Required" });
+      }
+    };
+
     // Real Firebase needs service account credentials
-    for (const key of ["FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY"] as const) {
-      if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "Required" });
-    }
+    if (!env.FIRESTORE_EMULATOR_HOST) requireKeys(["FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY"]);
+    if (env.EMAIL_DELIVERY_ENABLED) requireKeys(["RESEND_API_KEY", "EMAIL_FROM"]);
+    if (env.TELEGRAM_DELIVERY_ENABLED) requireKeys(["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"]);
   });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

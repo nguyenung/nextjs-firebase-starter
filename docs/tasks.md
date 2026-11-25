@@ -44,7 +44,7 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 
 - [x] **6.1 Outbox:** model `notificationJobs`, hàm ghi job trong transaction, unit test.
 - [x] **6.2 Email:** interface `EmailProvider`, adapter Resend, template mẫu, unit test.
-- [ ] **6.3 Message:** interface `MessageProvider`, adapter Telegram, unit test.
+- [x] **6.3 Message:** interface `MessageProvider`, adapter Telegram, unit test.
 - [ ] **6.4 Processor:** lấy job, chọn provider theo kênh, retry, dry-run, endpoint `/api/cron/notifications` có `CRON_SECRET`, unit test.
 
 ## 7. Thanh toán (SePay)
@@ -69,4 +69,4 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 ## 10. CI và deploy
 
 - [ ] **10.1 CI:** GitHub Actions chạy lint, typecheck, test và build.
-- [ ] **10.2 Hướng dẫn deploy:** Vercel (region `sin1`), Cloudflare (`wrangler deploy`), README hoàn chỉnh.
+- [ ] **10.2 Hướng dẫn deploy:** Vercel (region `sin1`), Cloudflare (`wrangler deploy`), Firestore rules và indexes (`firebase deploy --only firestore`), README hoàn chỉnh.

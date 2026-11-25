@@ -12,7 +12,11 @@ vi.mock("firebase-admin/app", () => ({
 }));
 vi.mock("@/lib/env/server", () => ({ getServerEnv: vi.fn() }));
 
+// Delivery flags are irrelevant here; the parsed env always has them
+const DELIVERY_FLAGS = { EMAIL_DELIVERY_ENABLED: false, TELEGRAM_DELIVERY_ENABLED: false };
+
 const REAL_PROJECT_ENV = {
+  ...DELIVERY_FLAGS,
   FIREBASE_PROJECT_ID: "demo-project",
   FIREBASE_CLIENT_EMAIL: "sa@demo-project.iam.gserviceaccount.com",
   FIREBASE_PRIVATE_KEY: "private-key",
@@ -46,6 +50,7 @@ describe("getAdminApp", () => {
   it("initializes without credentials when using the emulator", () => {
     vi.mocked(getApps).mockReturnValue([]);
     vi.mocked(getServerEnv).mockReturnValue({
+      ...DELIVERY_FLAGS,
       FIREBASE_PROJECT_ID: "demo-project",
       FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
     });

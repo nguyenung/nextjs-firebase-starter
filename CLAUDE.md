@@ -61,6 +61,7 @@ Check the code before assuming a file or script exists.
 | `pnpm test:emulator` | Integration and Firestore rules tests (`*.emulator.test.ts`); needs `pnpm emulators` running, uses project `demo-firebase-starter-test` |
 | `pnpm build` | Production build |
 | `pnpm emulators` | Firebase Auth + Firestore emulators (project `demo-firebase-starter`, UI on port 4000); data persists in `.firebase/emulator-data` |
+| `pnpm seed:notifications --email <to>` | Queue sample notification jobs in the emulator (emulator only); then call `/api/cron/notifications` with `CRON_SECRET` |
 
 ## Environment
 Copy `.env.example` to `.env.local`: its defaults point the app at the local emulators, so

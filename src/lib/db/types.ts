@@ -65,7 +65,7 @@ export type NotificationChannel = (typeof NOTIFICATION_CHANNEL)[keyof typeof NOT
 export const NOTIFICATION_JOB_STATUS = {
   /** Waiting to be sent, including retries after a failed attempt. */
   QUEUED: "queued",
-  /** Claimed by a processor run until `lockedUntil`. */
+  /** Claimed by a processor run; reclaimable once `nextAttemptAt` (the lease) passes. */
   PROCESSING: "processing",
   SENT: "sent",
   /** Processed in dry-run mode: rendered but not handed to the provider. */
@@ -98,9 +98,8 @@ export type NotificationJobDocument = {
   data: Record<string, string | number>;
   status: NotificationJobStatus;
   attemptCount: number;
-  /** Earliest time the processor may (re)try the job. */
+  /** Earliest time the processor may (re)try the job; while processing, the end of the lease. */
   nextAttemptAt: Timestamp;
-  lockedUntil: Timestamp | null;
   lastError: string | null;
   sentAt: Timestamp | null;
   createdAt: Timestamp;

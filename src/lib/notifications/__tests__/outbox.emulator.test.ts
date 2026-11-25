@@ -23,7 +23,7 @@ const request: NotificationRequest = {
 };
 
 async function getJob(id: string) {
-  // Read directly: the job repository has no read method until the processor needs one (task 6.4)
+  // Read directly: the job repository has no single-job read method
   return (await getAdminDb().collection("notificationJobs").doc(id).get()).data();
 }
 
@@ -53,7 +53,6 @@ describe("outbox on the emulator", () => {
       data: { orderCode: ORDER_CODE, amount: 199000 },
       status: NOTIFICATION_JOB_STATUS.QUEUED,
       attemptCount: 0,
-      lockedUntil: null,
     });
     expect(job?.nextAttemptAt).toBeInstanceOf(Timestamp);
   });
