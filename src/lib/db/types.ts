@@ -45,6 +45,36 @@ export type OrderDocument = {
   updatedAt: Timestamp;
 };
 
+export const PAYMENT_TRANSACTION_STATUS = {
+  /** Applied to the order in `orderCode`. */
+  MATCHED: "matched",
+  /** No order code in the transfer, or no such order; left for an admin to reconcile. */
+  UNMATCHED: "unmatched",
+} as const;
+
+export type PaymentTransactionStatus = (typeof PAYMENT_TRANSACTION_STATUS)[keyof typeof PAYMENT_TRANSACTION_STATUS];
+
+/**
+ * `paymentTransactions/{sepayId}`: one incoming bank transfer reported by SePay. The document id is
+ * SePay's transaction id, so a retried webhook finds it and is not applied twice. Amounts are in VND.
+ */
+export type PaymentTransactionDocument = {
+  amount: number;
+  /** Transfer memo as sent by the bank. */
+  content: string;
+  /** Payment code SePay extracted from the memo, if any. */
+  code: string | null;
+  /** Order the transfer was matched to; for unmatched transfers, the code found but not in `orders`. */
+  orderCode: string | null;
+  status: PaymentTransactionStatus;
+  /** When the bank recorded it; falls back to the time the webhook arrived. */
+  transactionDate: Timestamp;
+  gateway: string | null;
+  accountNumber: string | null;
+  referenceCode: string | null;
+  createdAt: Timestamp;
+};
+
 /** Site-wide switches stored in the single `settings/site` document. */
 export type SiteSettings = {
   sendUserPaymentEmail: boolean;

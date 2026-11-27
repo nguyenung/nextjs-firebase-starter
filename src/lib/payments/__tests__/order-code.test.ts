@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { generateOrderCode } from "@/lib/payments/order-code";
+import { findOrderCode, generateOrderCode } from "@/lib/payments/order-code";
 
 vi.mock("node:crypto", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:crypto")>();
@@ -33,3 +33,28 @@ describe("generateOrderCode", () => {
   });
 });
 
+
+describe("findOrderCode", () => {
+  it.each([
+    ["DH00000042", "DH00000042"],
+    ["CT DEN:0123 DH00000042 chuyen tien", "DH00000042"],
+    ["dh00000042 thanh toan", "DH00000042"],
+    ["MBVCB.123.DH00000042.CT tu 0123", "DH00000042"],
+    ["DH00000042-Nguyen Van A", "DH00000042"],
+    ["DH00000042 DH00000043", "DH00000042"],
+  ])("finds the code in %s", (text, code) => {
+    expect(findOrderCode(text)).toBe(code);
+  });
+
+  it.each([
+    ["no code", "chuyen tien"],
+    ["too few digits", "DH1234567"],
+    ["too many digits", "DH123456789"],
+    ["letters glued before", "XDH12345678"],
+    ["digits glued before", "0DH12345678"],
+    ["an empty memo", ""],
+    ["no memo", null],
+  ])("returns null for %s", (_, text) => {
+    expect(findOrderCode(text)).toBeNull();
+  });
+});

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { FieldValue, type WithFieldValue } from "firebase-admin/firestore";
+import { FieldValue, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
 
 import { isAlreadyExistsError } from "@/lib/db/firestore-errors";
 import { USER_ROLE, type UserDocument } from "@/lib/db/types";
@@ -28,7 +28,7 @@ export async function createUserIfMissing(user: NewUser): Promise<boolean> {
   };
 
   try {
-    await getAdminDb().collection(USERS_COLLECTION).doc(user.uid).create(data);
+    await userRef(user.uid).create(data);
     return true;
   } catch (error) {
     if (isAlreadyExistsError(error)) return false;
@@ -36,10 +36,20 @@ export async function createUserIfMissing(user: NewUser): Promise<boolean> {
   }
 }
 
+function userRef(uid: string) {
+  return getAdminDb().collection(USERS_COLLECTION).doc(uid);
+}
+
 export async function getUserById(uid: string): Promise<UserDocument | null> {
-  const snapshot = await getAdminDb().collection(USERS_COLLECTION).doc(uid).get();
+  const snapshot = await userRef(uid).get();
   if (!snapshot.exists) return null;
 
   // Only the server writes `users` (see createUserIfMissing), so the stored shape is trusted
   return snapshot.data() as UserDocument;
+}
+
+export async function getUserByIdInTransaction(tx: Transaction, uid: string): Promise<UserDocument | null> {
+  const snapshot = await tx.get(userRef(uid));
+  // Only the server writes `users` (see createUserIfMissing), so the stored shape is trusted
+  return snapshot.exists ? (snapshot.data() as UserDocument) : null;
 }
