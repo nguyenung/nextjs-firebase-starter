@@ -2,8 +2,9 @@ import { Timestamp } from "firebase-admin/firestore";
 import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { requireAdmin, requireUser, SIGN_IN_REDIRECT_PATH } from "@/lib/auth/guards";
+import { FORBIDDEN_REDIRECT_PATH, requireAdmin, requireUser } from "@/lib/auth/guards";
 import { getSessionUserId } from "@/lib/auth/session";
+import { SIGN_IN_REDIRECT_PATH } from "@/lib/auth/sign-in-redirect";
 import { USER_ROLE, type UserDocument, type UserRole } from "@/lib/db/types";
 import { getUserById } from "@/lib/db/user-repository";
 
@@ -40,6 +41,10 @@ describe("requireUser", () => {
     expect(getUserById).toHaveBeenCalledWith("user-1");
   });
 
+  it("sends signed-out visitors to the home page sign-in prompt", () => {
+    expect(SIGN_IN_REDIRECT_PATH).toBe("/?signin=required");
+  });
+
   it("redirects without a session and skips Firestore", async () => {
     vi.mocked(getSessionUserId).mockResolvedValue(null);
 
@@ -71,12 +76,15 @@ describe("requireAdmin", () => {
     vi.mocked(getUserById).mockResolvedValue(userDocument(USER_ROLE.USER));
 
     await expect(requireAdmin()).rejects.toThrow(RedirectError);
-    expect(redirect).toHaveBeenCalledWith(SIGN_IN_REDIRECT_PATH);
+    // Plain home page: signing in again would not help, so no sign-in prompt
+    expect(redirect).toHaveBeenCalledWith(FORBIDDEN_REDIRECT_PATH);
+    expect(FORBIDDEN_REDIRECT_PATH).toBe("/");
   });
 
-  it("redirects without a session", async () => {
+  it("redirects without a session to the sign-in prompt", async () => {
     vi.mocked(getSessionUserId).mockResolvedValue(null);
 
     await expect(requireAdmin()).rejects.toThrow(RedirectError);
+    expect(redirect).toHaveBeenCalledWith(SIGN_IN_REDIRECT_PATH);
   });
 });

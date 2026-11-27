@@ -4,11 +4,12 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { getSessionUserId } from "@/lib/auth/session";
+import { SIGN_IN_REDIRECT_PATH } from "@/lib/auth/sign-in-redirect";
 import { USER_ROLE, type UserRole } from "@/lib/db/types";
 import { getUserById } from "@/lib/db/user-repository";
 
-/** Where guards send visitors who may not see the page. Sign-in happens from the header there. */
-export const SIGN_IN_REDIRECT_PATH = "/";
+/** Where requireAdmin sends signed-in users without the admin role; signing in again would not help. */
+export const FORBIDDEN_REDIRECT_PATH = "/";
 
 export type CurrentUser = {
   id: string;
@@ -35,10 +36,10 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
   return { id: userId, email: user.email, name: user.name, role: user.role };
 });
 
-/** Like requireUser, but also redirects users without the admin role. */
+/** Like requireUser, but also redirects users without the admin role to the home page. */
 export async function requireAdmin(): Promise<CurrentUser> {
   const user = await requireUser();
-  if (user.role !== USER_ROLE.ADMIN) redirect(SIGN_IN_REDIRECT_PATH);
+  if (user.role !== USER_ROLE.ADMIN) redirect(FORBIDDEN_REDIRECT_PATH);
 
   return user;
 }

@@ -1,8 +1,7 @@
-import { Flame, UserRound } from "lucide-react";
+import { Flame } from "lucide-react";
 import Link from "next/link";
 
 import { AuthButton } from "@/components/AuthButton";
-import { buttonClasses } from "@/components/Button";
 import { Container } from "@/components/Container";
 
 export function Header() {
@@ -14,10 +13,6 @@ export function Header() {
           Firebase Starter
         </Link>
         <nav className="flex items-center gap-2">
-          <Link href="/account" className={buttonClasses({ variant: "ghost", size: "sm" })}>
-            <UserRound className="size-4" aria-hidden />
-            Tài khoản
-          </Link>
           <AuthButton />
         </nav>
       </Container>

@@ -1,10 +1,12 @@
 "use client";
 
-import { LogIn, LogOut } from "lucide-react";
+import { LogIn, LogOut, UserRound } from "lucide-react";
+import Link from "next/link";
 
 import { useAuth } from "@/components/AuthProvider";
-import { Button } from "@/components/Button";
+import { Button, buttonClasses } from "@/components/Button";
 
+/** Header auth area: the account link and sign-out when signed in, sign-in otherwise. */
 export function AuthButton() {
   const { user, isLoading, error, signInWithGoogle, signOut } = useAuth();
 
@@ -17,6 +19,10 @@ export function AuthButton() {
       )}
       {user ? (
         <>
+          <Link href="/account" className={buttonClasses({ variant: "ghost", size: "sm" })}>
+            <UserRound className="size-4" aria-hidden />
+            Tài khoản
+          </Link>
           <span className="hidden max-w-40 truncate text-sm text-foreground/70 sm:inline">
             {user.displayName ?? user.email}
           </span>
