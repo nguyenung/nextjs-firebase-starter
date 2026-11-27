@@ -51,7 +51,7 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 
 - [x] **7.1 Webhook:** kiểm tra chữ ký và timestamp, đọc payload, unit test (port từ dự án cũ).
 - [x] **7.2 Checkout:** cấu hình sản phẩm mẫu, server action tạo order, sinh mã đơn.
-- [ ] **7.3 Xử lý thanh toán:** khớp đơn, tính tiền (đủ, thiếu, thừa), chống xử lý trùng, ghi job thông báo, unit test.
+- [x] **7.3 Xử lý thanh toán:** khớp đơn, tính tiền (đủ, thiếu, thừa), chống xử lý trùng, ghi job thông báo, unit test.
 - [ ] **7.4 Route webhook:** `/api/webhooks/sepay`.
 - [ ] **7.5 Trang thanh toán:** hiển thị QR, nghe realtime trạng thái đơn bằng client SDK, trang thành công.
 - [ ] **7.6 Integration test:** chạy luồng thanh toán thật trên emulator.

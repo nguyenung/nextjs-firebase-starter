@@ -21,6 +21,9 @@ const serverEnvSchema = z
     // Bearer token the cron caller sends to /api/cron/*; when unset, cron endpoints reject every call
     CRON_SECRET: z.string().min(32).optional(),
 
+    // HMAC key from the SePay webhook settings (auth "HMAC-SHA256"); when unset, the webhook rejects every call
+    SEPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
+
     // Notification delivery: each channel runs in dry-run mode unless explicitly enabled
     EMAIL_DELIVERY_ENABLED: z.stringbool().default(false),
     RESEND_API_KEY: z.string().min(1).optional(),
