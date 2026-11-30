@@ -1,14 +1,14 @@
 "use client";
 
-import { LogIn, LogOut, UserRound } from "lucide-react";
+import { LayoutDashboard, LogIn, LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 
 import { useAuth } from "@/components/AuthProvider";
 import { Button, buttonClasses } from "@/components/Button";
 
-/** Header auth area: the account link and sign-out when signed in, sign-in otherwise. */
+/** Header auth area: admin and account links and sign-out when signed in, sign-in otherwise. */
 export function AuthButton() {
-  const { user, isLoading, error, signInWithGoogle, signOut } = useAuth();
+  const { user, isAdmin, isLoading, error, signInWithGoogle, signOut } = useAuth();
 
   return (
     <div className="flex items-center gap-3">
@@ -19,6 +19,12 @@ export function AuthButton() {
       )}
       {user ? (
         <>
+          {isAdmin && (
+            <Link href="/admin" className={buttonClasses({ variant: "ghost", size: "sm" })}>
+              <LayoutDashboard className="size-4" aria-hidden />
+              Quản trị
+            </Link>
+          )}
           <Link href="/account" className={buttonClasses({ variant: "ghost", size: "sm" })}>
             <UserRound className="size-4" aria-hidden />
             Tài khoản

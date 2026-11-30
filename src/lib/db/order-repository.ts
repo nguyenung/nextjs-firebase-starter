@@ -1,9 +1,9 @@
 import "server-only";
 
-import { FieldValue, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
 
 import { isAlreadyExistsError } from "@/lib/db/firestore-errors";
-import { ORDER_STATUS, type OrderDocument } from "@/lib/db/types";
+import { ORDER_STATUS, type OrderDocument, type OrderStatus } from "@/lib/db/types";
 import { getAdminDb } from "@/lib/firebase/admin";
 
 const ORDERS_COLLECTION = "orders";
@@ -56,6 +56,25 @@ export async function listOrdersByUser(userId: string, limit: number): Promise<O
     .get();
   // Only the server writes `orders`, so the stored shape is trusted
   return snapshot.docs.map((doc) => doc.data() as OrderDocument);
+}
+
+/**
+ * Number of orders in each status, optionally only those created since a moment. Uses Firestore
+ * aggregation queries: nothing is downloaded, and each is billed as one read per 1,000 documents.
+ * With `since`, needs the `orders (status, createdAt)` index.
+ */
+export async function countOrdersByStatus(since: Date | null): Promise<Record<OrderStatus, number>> {
+  const statuses = Object.values(ORDER_STATUS);
+  const counts = await Promise.all(
+    statuses.map((status) => {
+      const query = getAdminDb().collection(ORDERS_COLLECTION).where("status", "==", status);
+      return (since ? query.where("createdAt", ">=", Timestamp.fromDate(since)) : query).count().get();
+    }),
+  );
+  return Object.fromEntries(statuses.map((status, i) => [status, counts[i].data().count])) as Record<
+    OrderStatus,
+    number
+  >;
 }
 
 export async function getOrderByCodeInTransaction(

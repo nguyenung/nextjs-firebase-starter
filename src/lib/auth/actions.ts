@@ -3,13 +3,22 @@
 import { z } from "zod";
 
 import { clearSessionCookie, getSessionUserId, setSessionCookie, verifyIdToken } from "@/lib/auth/session";
-import { createUserIfMissing } from "@/lib/db/user-repository";
+import { USER_ROLE } from "@/lib/db/types";
+import { createUserIfMissing, getUserById } from "@/lib/db/user-repository";
 
 // Session lifecycle actions called by AuthProvider. They are the sign-in endpoints themselves,
 // so unlike other actions they do not require an existing session.
 
-export async function getSessionStatus(): Promise<{ userId: string | null }> {
-  return { userId: await getSessionUserId() };
+/**
+ * The session's user and whether it is an admin. `isAdmin` only decides which links the client
+ * shows; admin pages and actions still check the role on the server with requireAdmin().
+ */
+export async function getSessionStatus(): Promise<{ userId: string | null; isAdmin: boolean }> {
+  const userId = await getSessionUserId();
+  if (!userId) return { userId: null, isAdmin: false };
+
+  const user = await getUserById(userId);
+  return { userId, isAdmin: user?.role === USER_ROLE.ADMIN };
 }
 
 const idTokenSchema = z.string().min(1);

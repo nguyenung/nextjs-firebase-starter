@@ -1,6 +1,6 @@
 import "server-only";
 
-import { FieldValue, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
 
 import { isAlreadyExistsError } from "@/lib/db/firestore-errors";
 import { USER_ROLE, type UserDocument } from "@/lib/db/types";
@@ -52,4 +52,11 @@ export async function getUserByIdInTransaction(tx: Transaction, uid: string): Pr
   const snapshot = await tx.get(userRef(uid));
   // Only the server writes `users` (see createUserIfMissing), so the stored shape is trusted
   return snapshot.exists ? (snapshot.data() as UserDocument) : null;
+}
+
+/** Number of users, optionally only those who signed up since a moment. */
+export async function countUsers(since: Date | null): Promise<number> {
+  const users = getAdminDb().collection(USERS_COLLECTION);
+  const query = since ? users.where("createdAt", ">=", Timestamp.fromDate(since)) : users;
+  return (await query.count().get()).data().count;
 }

@@ -55,7 +55,7 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 - [x] **7.4 Route webhook:** `/api/webhooks/sepay`.
 - [x] **7.5 Trang thanh toán:** hiển thị QR, nghe realtime trạng thái đơn bằng client SDK, trang thành công.
 - [x] **7.6 Integration test:** chạy luồng thanh toán thật trên emulator.
-- [ ] **7.7 Đơn hàng của user:** danh sách đơn của user đang đăng nhập, trang chi tiết đơn thể hiện rõ trạng thái thanh toán.
+- [x] **7.7 Đơn hàng của user:** danh sách đơn của user đang đăng nhập, trang chi tiết đơn thể hiện rõ trạng thái thanh toán.
 
 ## 8. Admin
 

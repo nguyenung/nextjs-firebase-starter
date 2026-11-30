@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSession, endSession, getSessionStatus } from "@/lib/auth/actions";
 import { clearSessionCookie, getSessionUserId, setSessionCookie, verifyIdToken } from "@/lib/auth/session";
-import { createUserIfMissing } from "@/lib/db/user-repository";
+import { USER_ROLE, type UserDocument } from "@/lib/db/types";
+import { createUserIfMissing, getUserById } from "@/lib/db/user-repository";
 
 vi.mock("@/lib/auth/session", () => ({
   clearSessionCookie: vi.fn(),
@@ -10,7 +11,7 @@ vi.mock("@/lib/auth/session", () => ({
   setSessionCookie: vi.fn(),
   verifyIdToken: vi.fn(),
 }));
-vi.mock("@/lib/db/user-repository", () => ({ createUserIfMissing: vi.fn() }));
+vi.mock("@/lib/db/user-repository", () => ({ createUserIfMissing: vi.fn(), getUserById: vi.fn() }));
 
 const identity = { uid: "user-1", email: "a@example.com", name: "An" };
 
@@ -20,9 +21,29 @@ beforeEach(() => {
 });
 
 describe("getSessionStatus", () => {
-  it("returns the session user id", async () => {
+  it.each([
+    [USER_ROLE.USER, false],
+    [USER_ROLE.ADMIN, true],
+  ])("returns the session user id and whether a %s is an admin", async (role, isAdmin) => {
     vi.mocked(getSessionUserId).mockResolvedValue("user-1");
-    await expect(getSessionStatus()).resolves.toEqual({ userId: "user-1" });
+    vi.mocked(getUserById).mockResolvedValue({ role } as UserDocument);
+
+    await expect(getSessionStatus()).resolves.toEqual({ userId: "user-1", isAdmin });
+    expect(getUserById).toHaveBeenCalledWith("user-1");
+  });
+
+  it("reports no user and no admin without a session, skipping Firestore", async () => {
+    vi.mocked(getSessionUserId).mockResolvedValue(null);
+
+    await expect(getSessionStatus()).resolves.toEqual({ userId: null, isAdmin: false });
+    expect(getUserById).not.toHaveBeenCalled();
+  });
+
+  it("is not an admin when the user document is missing", async () => {
+    vi.mocked(getSessionUserId).mockResolvedValue("user-1");
+    vi.mocked(getUserById).mockResolvedValue(null);
+
+    await expect(getSessionStatus()).resolves.toEqual({ userId: "user-1", isAdmin: false });
   });
 });
 
