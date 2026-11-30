@@ -59,7 +59,7 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 
 ## 8. Admin
 
-- [ ] **8.1 Dashboard:** các ô thống kê.
+- [x] **8.1 Dashboard:** các ô thống kê.
 - [ ] **8.2 Danh sách đơn:** có phân trang.
 - [ ] **8.3 Cài đặt:** đọc và ghi document cài đặt của site.
 

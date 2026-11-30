@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const NAV_ITEMS = [{ href: "/admin", label: "Dashboard" }] as const;
+const NAV_ITEMS = [
+  { href: "/admin", label: "Dashboard" },
+  { href: "/admin/orders", label: "Đơn hàng" },
+] as const;
 
 export function AdminNav() {
   const pathname = usePathname();

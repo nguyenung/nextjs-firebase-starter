@@ -1,13 +1,12 @@
 import Link from "next/link";
 
 import { Container } from "@/components/Container";
+import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { requireUser } from "@/lib/auth/guards";
 import { listOrdersByUser } from "@/lib/db/order-repository";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { orderDetailPath } from "@/lib/orders";
 import { getProductByCode } from "@/lib/products";
-
-import { OrderStatusBadge } from "./_components/OrderStatusBadge";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
 export const instant = false;

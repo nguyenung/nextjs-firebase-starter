@@ -5,6 +5,7 @@ import {
   createOrder,
   getOrderByCode,
   getOrderByCodeInTransaction,
+  listOrders,
   listOrdersByUser,
   updateOrderInTransaction,
 } from "@/lib/db/order-repository";
@@ -73,6 +74,52 @@ describe("order repository on the emulator", () => {
     const orders = await listOrdersByUser("user-1", 2);
 
     expect(orders.map((order) => order.orderCode)).toEqual(["DH-LIST-3", "DH-LIST-2"]);
+  });
+
+  it("pages through all orders, newest first, with the total and each page's offset", async () => {
+    for (const code of ["DH-P-1", "DH-P-2", "DH-P-3", "DH-P-4", "DH-P-5"]) {
+      await createOrder({ ...newOrder, orderCode: code, userId: code === "DH-P-3" ? "user-2" : "user-1" });
+    }
+
+    const first = await listOrders({ limit: 2, after: null, since: null });
+    expect(first).toMatchObject({ offset: 0, total: 5, nextCursor: "DH-P-4" });
+    expect(first.orders.map((order) => order.orderCode)).toEqual(["DH-P-5", "DH-P-4"]);
+
+    const second = await listOrders({ limit: 2, after: first.nextCursor, since: null });
+    expect(second).toMatchObject({ offset: 2, total: 5 });
+    expect(second.orders.map((order) => order.orderCode)).toEqual(["DH-P-3", "DH-P-2"]);
+
+    const last = await listOrders({ limit: 2, after: second.nextCursor, since: null });
+    expect(last).toMatchObject({ offset: 4, total: 5, nextCursor: null });
+    expect(last.orders.map((order) => order.orderCode)).toEqual(["DH-P-1"]);
+  });
+
+  it("lists and counts only orders created since a date", async () => {
+    for (const code of ["DH-T-OLD", "DH-T-NEW-1", "DH-T-NEW-2"]) await createOrder({ ...newOrder, orderCode: code });
+    await getAdminDb()
+      .collection("orders")
+      .doc("DH-T-OLD")
+      .update({ createdAt: Timestamp.fromDate(new Date("2020-01-01T00:00:00Z")) });
+
+    const page = await listOrders({ limit: 10, after: null, since: new Date("2025-01-01T00:00:00Z") });
+
+    expect(page.orders.map((order) => order.orderCode)).toEqual(["DH-T-NEW-2", "DH-T-NEW-1"]);
+    expect(page.total).toBe(2);
+  });
+
+  it("has no next page when the orders fill the page exactly", async () => {
+    await createOrder({ ...newOrder, orderCode: "DH-E-1" });
+    await createOrder({ ...newOrder, orderCode: "DH-E-2" });
+
+    await expect(listOrders({ limit: 2, after: null, since: null })).resolves.toMatchObject({ nextCursor: null });
+  });
+
+  it("starts from the first page for an unknown cursor", async () => {
+    await createOrder(newOrder);
+
+    const page = await listOrders({ limit: 2, after: "DH-GONE", since: null });
+    expect(page).toMatchObject({ offset: 0, total: 1 });
+    expect(page.orders.map((order) => order.orderCode)).toEqual([newOrder.orderCode]);
   });
 
   it("fails the transaction instead of creating an order that does not exist", async () => {

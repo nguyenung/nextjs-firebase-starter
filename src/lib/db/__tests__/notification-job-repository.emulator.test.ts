@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   claimDueNotificationJobs,
+  listNotificationJobsByOrder,
   markNotificationJobFailed,
   markNotificationJobSent,
   scheduleNotificationJobRetry,
@@ -120,5 +121,18 @@ describe("notification job repository on the emulator", () => {
       status: NOTIFICATION_JOB_STATUS.FAILED,
       lastError: "bad address",
     });
+  });
+
+  it("lists an order's jobs by data.orderCode, oldest first", async () => {
+    // seedJob stores the job id as data.orderCode
+    await seedJob("DH-JOB-B", NOTIFICATION_JOB_STATUS.SENT, 0);
+    await seedJob("DH-JOB-A", NOTIFICATION_JOB_STATUS.QUEUED, 0);
+    await jobs().doc("DH-JOB-A").update({ createdAt: Timestamp.fromMillis(1_000) });
+    await jobs().doc("DH-JOB-B").update({ "data.orderCode": "DH-JOB-A", createdAt: Timestamp.fromMillis(2_000) });
+
+    const listed = await listNotificationJobsByOrder("DH-JOB-A");
+
+    expect(listed.map((job) => job.id)).toEqual(["DH-JOB-A", "DH-JOB-B"]);
+    expect(listed[1].status).toBe(NOTIFICATION_JOB_STATUS.SENT);
   });
 });

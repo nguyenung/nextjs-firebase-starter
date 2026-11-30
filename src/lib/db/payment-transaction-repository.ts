@@ -47,3 +47,23 @@ export async function countUnmatchedPaymentTransactions(since: Date | null): Pro
   const snapshot = await transactionsWithStatus(PAYMENT_TRANSACTION_STATUS.UNMATCHED, since).count().get();
   return snapshot.data().count;
 }
+
+export type PaymentTransaction = PaymentTransactionDocument & {
+  /** SePay transaction id. */
+  id: string;
+};
+
+/**
+ * Transfers matched to an order, oldest first. An order has only a few, so they are sorted here
+ * rather than by Firestore, which keeps the query on the automatic single-field index.
+ */
+export async function listPaymentTransactionsByOrder(orderCode: string): Promise<PaymentTransaction[]> {
+  const snapshot = await getAdminDb()
+    .collection(PAYMENT_TRANSACTIONS_COLLECTION)
+    .where("orderCode", "==", orderCode)
+    .get();
+  // Only the server writes `paymentTransactions`, so the stored shape is trusted
+  return snapshot.docs
+    .map((doc) => ({ ...(doc.data() as PaymentTransactionDocument), id: doc.id }))
+    .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
+}

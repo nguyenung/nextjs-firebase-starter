@@ -7,7 +7,9 @@ import { getAdminDb } from "@/lib/firebase/admin";
 
 const NOTIFICATION_JOBS_COLLECTION = "notificationJobs";
 
-export type ClaimedNotificationJob = NotificationJobDocument & { id: string };
+export type NotificationJob = NotificationJobDocument & { id: string };
+
+export type ClaimedNotificationJob = NotificationJob;
 
 function notificationJobsCollection() {
   return getAdminDb().collection(NOTIFICATION_JOBS_COLLECTION);
@@ -15,6 +17,19 @@ function notificationJobsCollection() {
 
 function notificationJobRef(jobId: string) {
   return notificationJobsCollection().doc(jobId);
+}
+
+/**
+ * Notifications queued for an order (every template stores `data.orderCode`), oldest first.
+ * Sorted here rather than by Firestore: an order has only a few, and the query stays on the
+ * automatic single-field index.
+ */
+export async function listNotificationJobsByOrder(orderCode: string): Promise<NotificationJob[]> {
+  const snapshot = await notificationJobsCollection().where("data.orderCode", "==", orderCode).get();
+  // Only the server writes `notificationJobs`, so the stored shape is trusted
+  return snapshot.docs
+    .map((doc) => ({ ...(doc.data() as NotificationJobDocument), id: doc.id }))
+    .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
 }
 
 /** Creates `notificationJobs/{jobId}`; the transaction fails if the job already exists. */

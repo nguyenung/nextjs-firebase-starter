@@ -48,6 +48,16 @@ export async function getUserById(uid: string): Promise<UserDocument | null> {
   return snapshot.data() as UserDocument;
 }
 
+/** Users by id in one round trip; ids without a document are left out of the map. */
+export async function getUsersByIds(uids: string[]): Promise<Map<string, UserDocument>> {
+  const unique = [...new Set(uids)];
+  if (unique.length === 0) return new Map();
+
+  const snapshots = await getAdminDb().getAll(...unique.map(userRef));
+  // Only the server writes `users` (see createUserIfMissing), so the stored shape is trusted
+  return new Map(snapshots.filter((doc) => doc.exists).map((doc) => [doc.id, doc.data() as UserDocument]));
+}
+
 export async function getUserByIdInTransaction(tx: Transaction, uid: string): Promise<UserDocument | null> {
   const snapshot = await tx.get(userRef(uid));
   // Only the server writes `users` (see createUserIfMissing), so the stored shape is trusted

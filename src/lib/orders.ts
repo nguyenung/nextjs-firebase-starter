@@ -33,3 +33,7 @@ export function paymentPath(orderCode: string): string {
 export function successPath(orderCode: string): string {
   return `/payment/${orderCode}/success`;
 }
+
+export function adminOrderPath(orderCode: string): string {
+  return `/admin/orders/${orderCode}`;
+}
