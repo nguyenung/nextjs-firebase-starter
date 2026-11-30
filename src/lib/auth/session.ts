@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { cache } from "react";
 
 import { getAdminAuth } from "@/lib/firebase/admin";
@@ -62,6 +63,9 @@ export const getSessionUserId = cache(async (): Promise<string | null> => {
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!sessionCookie) return null;
 
+  // Verifying checks expiry against the current time, which Cache Components forbids while
+  // prerendering (even with cookies available); this makes it wait for a real request
+  await connection();
   try {
     const { uid } = await getAdminAuth().verifySessionCookie(sessionCookie);
     return uid;

@@ -5,6 +5,7 @@ import {
   createOrder,
   getOrderByCode,
   getOrderByCodeInTransaction,
+  listOrdersByUser,
   updateOrderInTransaction,
 } from "@/lib/db/order-repository";
 import { ORDER_STATUS } from "@/lib/db/types";
@@ -60,6 +61,18 @@ describe("order repository on the emulator", () => {
       status: ORDER_STATUS.PAID,
       paidAt,
     });
+  });
+
+  it("lists only the user's orders, newest first, up to the limit", async () => {
+    // Sequential creates, so each gets a later server timestamp
+    for (const code of ["DH-LIST-1", "DH-LIST-2", "DH-LIST-3"]) {
+      await createOrder({ ...newOrder, orderCode: code });
+    }
+    await createOrder({ ...newOrder, orderCode: "DH-OTHER", userId: "user-2" });
+
+    const orders = await listOrdersByUser("user-1", 2);
+
+    expect(orders.map((order) => order.orderCode)).toEqual(["DH-LIST-3", "DH-LIST-2"]);
   });
 
   it("fails the transaction instead of creating an order that does not exist", async () => {

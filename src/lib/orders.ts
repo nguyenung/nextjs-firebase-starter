@@ -22,6 +22,10 @@ export function isPaid(status: OrderStatus): boolean {
   return status === ORDER_STATUS.PAID || status === ORDER_STATUS.OVERPAID;
 }
 
+export function orderDetailPath(orderCode: string): string {
+  return `/account/orders/${orderCode}`;
+}
+
 export function paymentPath(orderCode: string): string {
   return `/payment/${orderCode}`;
 }

@@ -6,9 +6,8 @@ import { buttonClasses } from "@/components/Button";
 import { Container } from "@/components/Container";
 import { ORDER_STATUS } from "@/lib/db/types";
 import { formatVnd } from "@/lib/format";
+import { getOwnOrder, isPaid, orderDetailPath, paymentPath } from "@/lib/orders";
 import { getProductByCode } from "@/lib/products";
-
-import { getOwnOrder, isPaid, paymentPath } from "../_lib/order";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
 export const instant = false;
@@ -35,8 +34,8 @@ export default async function PaymentSuccessPage({ params }: PageProps<"/payment
         </p>
       )}
 
-      <Link href="/" className={`${buttonClasses()} mt-8`}>
-        Về trang chủ
+      <Link href={orderDetailPath(orderCode)} className={`${buttonClasses()} mt-8`}>
+        Xem đơn hàng
       </Link>
     </Container>
   );

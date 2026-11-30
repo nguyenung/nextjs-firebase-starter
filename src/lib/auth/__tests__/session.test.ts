@@ -18,6 +18,7 @@ const adminAuth = {
 };
 
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
+vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@/lib/firebase/admin", () => ({ getAdminAuth: vi.fn() }));
 
 beforeEach(() => {

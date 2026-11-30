@@ -46,6 +46,18 @@ export async function getOrderByCode(orderCode: string): Promise<OrderDocument |
   return snapshot.exists ? (snapshot.data() as OrderDocument) : null;
 }
 
+/** The user's most recent orders, newest first. Needs the `orders (userId, createdAt desc)` index. */
+export async function listOrdersByUser(userId: string, limit: number): Promise<OrderDocument[]> {
+  const snapshot = await getAdminDb()
+    .collection(ORDERS_COLLECTION)
+    .where("userId", "==", userId)
+    .orderBy("createdAt", "desc")
+    .limit(limit)
+    .get();
+  // Only the server writes `orders`, so the stored shape is trusted
+  return snapshot.docs.map((doc) => doc.data() as OrderDocument);
+}
+
 export async function getOrderByCodeInTransaction(
   tx: Transaction,
   orderCode: string,

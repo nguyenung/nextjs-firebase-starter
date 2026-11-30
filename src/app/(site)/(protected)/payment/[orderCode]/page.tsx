@@ -4,12 +4,12 @@ import { Container } from "@/components/Container";
 import { ORDER_STATUS } from "@/lib/db/types";
 import { getServerEnv } from "@/lib/env/server";
 import { formatVnd } from "@/lib/format";
+import { getOwnOrder, isPaid, successPath } from "@/lib/orders";
 import { buildSepayQrUrl } from "@/lib/payments/sepay/qr";
 import { getProductByCode } from "@/lib/products";
 
 import { CopyButton } from "./_components/CopyButton";
 import { OrderStatusListener } from "./_components/OrderStatusListener";
-import { getOwnOrder, isPaid, successPath } from "./_lib/order";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
 export const instant = false;

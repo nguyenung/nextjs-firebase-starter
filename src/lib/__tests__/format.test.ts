@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatVnd } from "@/lib/format";
+import { formatDateTime, formatVnd } from "@/lib/format";
 
 describe("formatVnd", () => {
   it.each([
@@ -10,5 +10,14 @@ describe("formatVnd", () => {
   ])("formats %i as %s", (amount, expected) => {
     // Intl separates the number and symbol with a no-break space
     expect(formatVnd(amount).replace(/ /g, " ")).toBe(expected);
+  });
+});
+
+describe("formatDateTime", () => {
+  it("shows the time in Vietnam whatever the server time zone", () => {
+    const text = formatDateTime(new Date("2026-11-30T10:15:00Z"));
+
+    expect(text).toContain("17:15");
+    expect(text).toContain("30/11/2026");
   });
 });
