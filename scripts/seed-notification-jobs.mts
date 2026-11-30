@@ -18,6 +18,7 @@ import {
   NOTIFICATION_CHANNEL,
   NOTIFICATION_JOB_STATUS,
   NOTIFICATION_TEMPLATE,
+  ORDER_STATUS,
   type NotificationChannel,
   type NotificationJobDocument,
 } from "../src/lib/db/types.ts";
@@ -76,7 +77,7 @@ if (channels.includes(NOTIFICATION_CHANNEL.MESSAGE)) {
   jobs[`${NOTIFICATION_TEMPLATE.ADMIN_PAYMENT_RECEIVED}_${values.order}`] = newJob(NOTIFICATION_CHANNEL.MESSAGE, {
     template: NOTIFICATION_TEMPLATE.ADMIN_PAYMENT_RECEIVED,
     to: null,
-    data: { orderCode: values.order, amount, customer: values.email ?? "test@example.com" },
+    data: { orderCode: values.order, amount, status: ORDER_STATUS.PAID, customer: values.email ?? "test@example.com" },
   });
 }
 

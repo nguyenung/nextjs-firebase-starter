@@ -23,7 +23,7 @@ export function SignInNotice() {
 
   return (
     <div role="status" className="mb-8 flex flex-wrap items-center gap-3 rounded-md bg-foreground/5 p-4 text-sm">
-      <p className="flex-1">Bạn cần đăng nhập.</p>
+      <p className="flex-1">Vui lòng đăng nhập để tiếp tục.</p>
       <Button variant="secondary" size="sm" onClick={signInWithGoogle}>
         <LogIn className="size-4" aria-hidden />
         Đăng nhập với Google

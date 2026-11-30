@@ -23,6 +23,12 @@ const serverEnvSchema = z
 
     // HMAC key from the SePay webhook settings (auth "HMAC-SHA256"); when unset, the webhook rejects every call
     SEPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
+    // Account that receives payments, shown on the payment page and encoded in the SePay QR.
+    // SEPAY_BANK_CODE is the bank's name as SePay's QR service knows it, e.g. `MBBank`, `Vietcombank`.
+    // When any is unset, the payment page shows the order without a QR.
+    SEPAY_BANK_CODE: z.string().min(1).optional(),
+    SEPAY_BANK_ACCOUNT_NUMBER: z.string().min(1).optional(),
+    SEPAY_BANK_ACCOUNT_NAME: z.string().min(1).optional(),
 
     // Notification delivery: each channel runs in dry-run mode unless explicitly enabled
     EMAIL_DELIVERY_ENABLED: z.stringbool().default(false),

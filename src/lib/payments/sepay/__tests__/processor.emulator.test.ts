@@ -91,7 +91,7 @@ describe("processSepayTransaction on the emulator", () => {
     expect((await jobs.doc(`admin_payment_received_${payment.id}`).get()).data()).toMatchObject({
       channel: NOTIFICATION_CHANNEL.MESSAGE,
       to: null,
-      data: { orderCode: ORDER_CODE, amount: 199_000, customer: "an@example.com" },
+      data: { orderCode: ORDER_CODE, amount: 199_000, status: ORDER_STATUS.PAID, customer: "an@example.com" },
     });
   });
 
@@ -100,6 +100,8 @@ describe("processSepayTransaction on the emulator", () => {
     const second = transfer({ amount: 99_000 });
 
     await expect(processSepayTransaction(first)).resolves.toMatchObject({ status: ORDER_STATUS.PARTIAL });
+    const firstJob = await getAdminDb().collection("notificationJobs").doc(`admin_payment_received_${first.id}`).get();
+    expect(firstJob.data()?.data).toMatchObject({ amount: 100_000, status: ORDER_STATUS.PARTIAL });
     expect(await getOrderByCode(ORDER_CODE)).toMatchObject({ paidAmount: 100_000, paidAt: null });
 
     await expect(processSepayTransaction(second)).resolves.toMatchObject({ status: ORDER_STATUS.PAID });

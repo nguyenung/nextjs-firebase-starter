@@ -83,7 +83,7 @@ describe("processNotificationJobs", () => {
         idempotencyKey: "payment_received_DH1",
       }),
     );
-    expect(message.send).toHaveBeenCalledWith({ text: expect.stringContaining("Đơn: DH1") });
+    expect(message.send).toHaveBeenCalledWith({ text: expect.stringContaining("Mã đơn: DH1") });
     expect(markNotificationJobSent).toHaveBeenCalledWith("payment_received_DH1");
     expect(markNotificationJobSent).toHaveBeenCalledWith("admin_payment_received_DH1");
   });

@@ -90,7 +90,12 @@ export async function processSepayTransaction(transaction: SepayTransaction): Pr
         channel: NOTIFICATION_CHANNEL.MESSAGE,
         template: NOTIFICATION_TEMPLATE.ADMIN_PAYMENT_RECEIVED,
         to: null,
-        data: { orderCode, amount: transaction.amount, ...(user?.email ? { customer: user.email } : {}) },
+        data: {
+          orderCode,
+          amount: transaction.amount,
+          status: patch.status,
+          ...(user?.email ? { customer: user.email } : {}),
+        },
       });
     }
 
