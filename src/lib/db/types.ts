@@ -41,8 +41,33 @@ export type OrderDocument = {
   paidAmount: number;
   status: OrderStatus;
   paidAt: Timestamp | null;
+  /**
+   * An admin should look at the order: set when a payment leaves it short or overpaid, cleared when
+   * a payment makes it exactly paid or an admin marks it handled (with a note). Kept apart from
+   * `status`, which stays the truth about the money.
+   */
+  needsAttention: boolean;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+};
+
+export const ORDER_NOTE_KIND = {
+  /** A free-form admin note. */
+  NOTE: "note",
+  /** Written when an admin marks an order that needed attention as handled. */
+  RESOLUTION: "resolution",
+} as const;
+
+export type OrderNoteKind = (typeof ORDER_NOTE_KIND)[keyof typeof ORDER_NOTE_KIND];
+
+/** `orders/{orderCode}/notes/{noteId}`: admin-only notes on an order, never shown to the customer. */
+export type OrderNoteDocument = {
+  kind: OrderNoteKind;
+  text: string;
+  authorId: string;
+  /** Copied at write time, so the note still shows who wrote it if the user changes or goes away. */
+  authorEmail: string | null;
+  createdAt: Timestamp;
 };
 
 export const PAYMENT_TRANSACTION_STATUS = {

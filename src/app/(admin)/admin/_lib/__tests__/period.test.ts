@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_STATS_PERIOD, getPeriodStart, parseStatsPeriod } from "@/app/(admin)/admin/_lib/period";
+import {
+  DEFAULT_STATS_PERIOD,
+  getPeriodStart,
+  parseStatsPeriod,
+  resolveStatsPeriod,
+} from "@/app/(admin)/admin/_lib/period";
 
 // Monday 2026-11-30, 17:00 in Vietnam
 const NOW = new Date("2026-11-30T10:00:00Z");
@@ -44,5 +49,21 @@ describe("parseStatsPeriod", () => {
 
   it.each([undefined, "", "decade", ["week"]])("falls back to the default for %s", (value) => {
     expect(parseStatsPeriod(value)).toBe(DEFAULT_STATS_PERIOD);
+  });
+});
+
+describe("resolveStatsPeriod", () => {
+  it("prefers the period in the URL", () => {
+    expect(resolveStatsPeriod("all", "year")).toBe("all");
+  });
+
+  it("falls back to the saved choice when the URL has none or an unknown one", () => {
+    expect(resolveStatsPeriod(undefined, "year")).toBe("year");
+    expect(resolveStatsPeriod("decade", "week")).toBe("week");
+  });
+
+  it("falls back to the default when neither is valid", () => {
+    expect(resolveStatsPeriod(undefined, undefined)).toBe(DEFAULT_STATS_PERIOD);
+    expect(resolveStatsPeriod(undefined, "forever")).toBe(DEFAULT_STATS_PERIOD);
   });
 });

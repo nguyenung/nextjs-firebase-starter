@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
@@ -11,7 +12,8 @@ import { getProductByCode } from "@/lib/products";
 import { Pagination } from "../_components/Pagination";
 import { PeriodSelect } from "../_components/PeriodSelect";
 import { pagePosition, parseCursor } from "../_lib/pagination";
-import { getPeriodStart, parseStatsPeriod, STATS_PERIOD_LABELS } from "../_lib/period";
+import { getPeriodStart, STATS_PERIOD_LABELS, type StatsPeriod } from "../_lib/period";
+import { getStatsPeriod } from "../_lib/saved-period";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
 export const instant = false;
@@ -20,15 +22,21 @@ const PAGE_SIZE = 20;
 
 const countFormatter = new Intl.NumberFormat("vi-VN");
 
+function listHref(period: StatsPeriod, attentionOnly: boolean): string {
+  return `/admin/orders?period=${period}${attentionOnly ? "&attention=1" : ""}`;
+}
+
 export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   await requireAdmin();
   const params = await searchParams;
-  const period = parseStatsPeriod(params.period);
+  const period = await getStatsPeriod(params.period);
   const after = parseCursor(params.after);
+  const attentionOnly = params.attention === "1";
   const { items: orders, offset, total, nextCursor } = await listOrders({
     limit: PAGE_SIZE,
     after,
     since: getPeriodStart(period, new Date()),
+    needsAttention: attentionOnly,
   });
   const users = await getUsersByIds(orders.map((order) => order.userId));
 
@@ -40,13 +48,28 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
         <h1 className="text-2xl font-semibold">Đơn hàng</h1>
         <PeriodSelect value={period} />
       </div>
-      <p className="mt-1 text-sm text-foreground/60">
-        {countFormatter.format(total)} đơn ({STATS_PERIOD_LABELS[period].toLowerCase()}, theo ngày tạo). Mới nhất
-        trước.
+      <nav className="mt-4 flex gap-1 text-sm" aria-label="Lọc đơn">
+        {[
+          { label: "Tất cả", active: !attentionOnly, href: listHref(period, false) },
+          { label: "Cần xử lý", active: attentionOnly, href: listHref(period, true) },
+        ].map(({ label, active, href }) => (
+          <Link
+            key={label}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={`rounded-md px-3 py-1.5 ${active ? "bg-foreground text-background" : "hover:bg-foreground/5"}`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <p className="mt-3 text-sm text-foreground/60">
+        {countFormatter.format(total)} đơn {attentionOnly ? "cần xử lý " : ""}(
+        {STATS_PERIOD_LABELS[period].toLowerCase()}, theo ngày tạo). Mới nhất trước.
       </p>
 
       {orders.length === 0 ? (
-        <p className="mt-6 text-sm text-foreground/70">Không có đơn hàng nào trong khoảng thời gian này.</p>
+        <p className="mt-6 text-sm text-foreground/70">Không có đơn hàng nào.</p>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-lg border border-foreground/15">
           <table className="w-full text-left text-sm">
@@ -79,7 +102,12 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
                     <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">{formatVnd(order.amount)}</td>
                     <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">{formatVnd(order.paidAmount)}</td>
                     <td className="px-4 py-2">
-                      <OrderStatusBadge status={order.status} />
+                      <span className="flex items-center gap-1.5">
+                        <OrderStatusBadge status={order.status} />
+                        {order.needsAttention && (
+                          <TriangleAlert className="size-4 text-amber-600" aria-label="Cần xử lý" />
+                        )}
+                      </span>
                     </td>
                     <td className="px-4 py-2 whitespace-nowrap">{formatDateTime(order.createdAt.toDate())}</td>
                   </tr>
@@ -93,8 +121,8 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
       <Pagination
         page={page}
         pageCount={pageCount}
-        firstHref={`/admin/orders?period=${period}`}
-        nextHref={nextCursor ? `/admin/orders?period=${period}&after=${nextCursor}` : null}
+        firstHref={listHref(period, attentionOnly)}
+        nextHref={nextCursor ? `${listHref(period, attentionOnly)}&after=${nextCursor}` : null}
       />
     </section>
   );

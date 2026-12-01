@@ -27,6 +27,7 @@ beforeEach(async () => {
     await db.doc("orders/DH-ALICE").set({ orderCode: "DH-ALICE", userId: "alice", amount: 199000 });
     await db.doc("users/alice").set({ email: "alice@example.com", role: "user" });
     await db.doc("settings/site").set({ sendUserPaymentEmail: true });
+    await db.doc("orders/DH-ALICE/notes/n1").set({ kind: "note", text: "Admin only", authorId: "admin" });
   });
 });
 
@@ -57,6 +58,12 @@ describe("orders", () => {
 
   it("denies queries, even over the owner's own orders", async () => {
     await assertFails(asAlice().collection("orders").where("userId", "==", "alice").get());
+  });
+
+  it("denies the owner the admin notes on their order", async () => {
+    await assertFails(asAlice().doc("orders/DH-ALICE/notes/n1").get());
+    await assertFails(asAlice().collection("orders/DH-ALICE/notes").get());
+    await assertFails(asAlice().doc("orders/DH-ALICE/notes/n2").set({ text: "hi" }));
   });
 
   it("denies every write from the client, including to the owner's order", async () => {

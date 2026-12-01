@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -6,12 +6,14 @@ import type { ReactNode } from "react";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { requireAdmin } from "@/lib/auth/guards";
 import { listNotificationJobsByOrder } from "@/lib/db/notification-job-repository";
+import { listOrderNotes } from "@/lib/db/order-note-repository";
 import { getOrderByCode } from "@/lib/db/order-repository";
 import { listPaymentTransactionsByOrder } from "@/lib/db/payment-transaction-repository";
 import {
   NOTIFICATION_CHANNEL,
   NOTIFICATION_JOB_STATUS,
   NOTIFICATION_TEMPLATE,
+  ORDER_NOTE_KIND,
   type NotificationChannel,
   type NotificationJobStatus,
   type NotificationTemplate,
@@ -19,6 +21,9 @@ import {
 import { getUserById } from "@/lib/db/user-repository";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { getProductByCode } from "@/lib/products";
+
+import { NoteForm } from "./_components/NoteForm";
+import { addNote, markHandled } from "./_lib/actions";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
 export const instant = false;
@@ -47,10 +52,11 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
   const order = await getOrderByCode(orderCode);
   if (!order) notFound();
 
-  const [user, transactions, jobs] = await Promise.all([
+  const [user, transactions, jobs, notes] = await Promise.all([
     getUserById(order.userId),
     listPaymentTransactionsByOrder(orderCode),
     listNotificationJobsByOrder(orderCode),
+    listOrderNotes(orderCode),
   ]);
   const product = getProductByCode(order.productCode);
   const balance = order.paidAmount - order.amount;
@@ -66,6 +72,29 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
         <h1 className="text-2xl font-semibold">Đơn {orderCode}</h1>
         <OrderStatusBadge status={order.status} />
       </div>
+
+      {order.needsAttention && (
+        <div className="mt-6 rounded-lg border border-amber-500/60 bg-amber-500/5 p-5">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <TriangleAlert className="size-5 text-amber-600" aria-hidden />
+            Cần xử lý
+          </h2>
+          <p className="mt-1 text-sm text-foreground/70">
+            {balance < 0
+              ? `Khách còn thiếu ${formatVnd(-balance)}.`
+              : `Khách chuyển dư ${formatVnd(balance)}, cần hoàn lại hoặc thống nhất với khách.`}{" "}
+            Ghi lại cách đã xử lý, rồi đánh dấu xong.
+          </p>
+          <div className="mt-3">
+            <NoteForm
+              orderCode={orderCode}
+              action={markHandled}
+              submitLabel="Đánh dấu đã xử lý"
+              placeholder="Ví dụ: Đã hoàn 51.000đ qua chuyển khoản ngày 01/12"
+            />
+          </div>
+        </div>
+      )}
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <Card title="Thanh toán">
@@ -88,6 +117,30 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
           <Row label="Tạo lúc" value={formatDateTime(order.createdAt.toDate())} />
           <Row label="Cập nhật lúc" value={formatDateTime(order.updatedAt.toDate())} />
         </Card>
+      </div>
+
+      <h2 className="mt-10 text-lg font-semibold">Ghi chú ({notes.length})</h2>
+      <p className="mt-1 text-sm text-foreground/60">Chỉ admin thấy, khách hàng không thấy.</p>
+      {notes.length > 0 && (
+        <ul className="mt-3 space-y-3">
+          {notes.map((note) => (
+            <li key={note.id} className="rounded-lg border border-foreground/15 p-3 text-sm">
+              <p className="flex flex-wrap items-center gap-2 text-xs text-foreground/60">
+                {note.kind === ORDER_NOTE_KIND.RESOLUTION && (
+                  <span className="rounded-full bg-green-600/15 px-2 py-0.5 font-medium text-green-700 dark:text-green-400">
+                    Đã xử lý
+                  </span>
+                )}
+                <span>{note.authorEmail ?? note.authorId}</span>
+                <span>{formatDateTime(note.createdAt.toDate())}</span>
+              </p>
+              <p className="mt-1 whitespace-pre-wrap">{note.text}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 max-w-xl">
+        <NoteForm orderCode={orderCode} action={addNote} submitLabel="Thêm ghi chú" placeholder="Ghi chú cho đơn này" />
       </div>
 
       <h2 className="mt-10 text-lg font-semibold">Giao dịch ({transactions.length})</h2>

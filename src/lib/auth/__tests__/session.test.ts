@@ -9,6 +9,7 @@ import {
   verifyIdToken,
 } from "@/lib/auth/session";
 import { getAdminAuth } from "@/lib/firebase/admin";
+import { STATS_PERIOD_COOKIE } from "@/lib/ui-preferences";
 
 const cookieStore = { get: vi.fn(), set: vi.fn(), delete: vi.fn() };
 const adminAuth = {
@@ -76,9 +77,10 @@ describe("setSessionCookie", () => {
 });
 
 describe("clearSessionCookie", () => {
-  it("deletes the session cookie", async () => {
+  it("deletes the session cookie and the UI preferences", async () => {
     await clearSessionCookie();
     expect(cookieStore.delete).toHaveBeenCalledWith(SESSION_COOKIE_NAME);
+    expect(cookieStore.delete).toHaveBeenCalledWith(STATS_PERIOD_COOKIE);
   });
 });
 

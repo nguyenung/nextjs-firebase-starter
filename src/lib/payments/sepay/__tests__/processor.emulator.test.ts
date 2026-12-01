@@ -71,7 +71,7 @@ describe("processSepayTransaction on the emulator", () => {
     });
 
     const order = await getOrderByCode(ORDER_CODE);
-    expect(order).toMatchObject({ paidAmount: 199_000, status: ORDER_STATUS.PAID });
+    expect(order).toMatchObject({ paidAmount: 199_000, status: ORDER_STATUS.PAID, needsAttention: false });
     expect(order?.paidAt).toBeInstanceOf(Timestamp);
 
     expect(await paymentTransaction(payment.id)).toMatchObject({
@@ -102,10 +102,15 @@ describe("processSepayTransaction on the emulator", () => {
     await expect(processSepayTransaction(first)).resolves.toMatchObject({ status: ORDER_STATUS.PARTIAL });
     const firstJob = await getAdminDb().collection("notificationJobs").doc(`admin_payment_received_${first.id}`).get();
     expect(firstJob.data()?.data).toMatchObject({ amount: 100_000, status: ORDER_STATUS.PARTIAL });
-    expect(await getOrderByCode(ORDER_CODE)).toMatchObject({ paidAmount: 100_000, paidAt: null });
+    expect(await getOrderByCode(ORDER_CODE)).toMatchObject({ paidAmount: 100_000, paidAt: null, needsAttention: true });
 
     await expect(processSepayTransaction(second)).resolves.toMatchObject({ status: ORDER_STATUS.PAID });
-    expect(await getOrderByCode(ORDER_CODE)).toMatchObject({ paidAmount: 199_000, status: ORDER_STATUS.PAID });
+    // Paying the rest settles the order by itself; no admin needed
+    expect(await getOrderByCode(ORDER_CODE)).toMatchObject({
+      paidAmount: 199_000,
+      status: ORDER_STATUS.PAID,
+      needsAttention: false,
+    });
 
     expect(await jobIds()).toHaveLength(4);
   });
@@ -114,7 +119,17 @@ describe("processSepayTransaction on the emulator", () => {
     await expect(processSepayTransaction(transfer({ amount: 250_000 }))).resolves.toMatchObject({
       status: ORDER_STATUS.OVERPAID,
     });
-    expect(await getOrderByCode(ORDER_CODE)).toMatchObject({ paidAmount: 250_000 });
+    expect(await getOrderByCode(ORDER_CODE)).toMatchObject({ paidAmount: 250_000, needsAttention: true });
+  });
+
+  it("flags a handled order again when more money arrives", async () => {
+    await processSepayTransaction(transfer({ amount: 250_000 }));
+    // An admin marked the overpayment handled
+    await getAdminDb().collection("orders").doc(ORDER_CODE).update({ needsAttention: false });
+
+    await processSepayTransaction(transfer({ amount: 1_000 }));
+
+    expect(await getOrderByCode(ORDER_CODE)).toMatchObject({ paidAmount: 251_000, needsAttention: true });
   });
 
   it("applies a retried webhook only once", async () => {

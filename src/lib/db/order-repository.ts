@@ -1,6 +1,6 @@
 import "server-only";
 
-import { FieldValue, Timestamp, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type Query, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
 
 import { isAlreadyExistsError } from "@/lib/db/firestore-errors";
 import { fetchPageByCreatedAt, type Page } from "@/lib/db/pagination";
@@ -12,7 +12,7 @@ const ORDERS_COLLECTION = "orders";
 export type NewOrder = Pick<OrderDocument, "orderCode" | "userId" | "productCode" | "amount">;
 
 /** Fields a payment may change; `updatedAt` is always set by the repository. */
-export type OrderPaymentPatch = Partial<Pick<OrderDocument, "paidAmount" | "status" | "paidAt">>;
+export type OrderPaymentPatch = Partial<Pick<OrderDocument, "paidAmount" | "status" | "paidAt" | "needsAttention">>;
 
 function orderRef(orderCode: string) {
   return getAdminDb().collection(ORDERS_COLLECTION).doc(orderCode);
@@ -28,6 +28,7 @@ export async function createOrder(order: NewOrder): Promise<"created" | "already
     paidAmount: 0,
     status: ORDER_STATUS.PENDING,
     paidAt: null,
+    needsAttention: false,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   };
@@ -67,14 +68,25 @@ export async function listOrders({
   limit,
   after,
   since,
+  needsAttention = false,
 }: {
   limit: number;
   after: string | null;
   since: Date | null;
+  /** Only orders an admin still has to look at; needs the `orders (needsAttention, createdAt)` indexes. */
+  needsAttention?: boolean;
 }): Promise<Page<OrderDocument>> {
   const orders = getAdminDb().collection(ORDERS_COLLECTION);
-  const inPeriod = since ? orders.where("createdAt", ">=", Timestamp.fromDate(since)) : orders;
-  return fetchPageByCreatedAt<OrderDocument>(orders, inPeriod, { limit, after });
+  let query: Query = orders;
+  if (needsAttention) query = query.where("needsAttention", "==", true);
+  if (since) query = query.where("createdAt", ">=", Timestamp.fromDate(since));
+  return fetchPageByCreatedAt<OrderDocument>(orders, query, { limit, after });
+}
+
+/** Orders an admin still has to look at, whenever they were created: open work does not expire. */
+export async function countOrdersNeedingAttention(): Promise<number> {
+  const snapshot = await getAdminDb().collection(ORDERS_COLLECTION).where("needsAttention", "==", true).count().get();
+  return snapshot.data().count;
 }
 
 /**
@@ -103,6 +115,11 @@ export async function getOrderByCodeInTransaction(
   const snapshot = await tx.get(orderRef(orderCode));
   // Only the server writes `orders`, so the stored shape is trusted
   return snapshot.exists ? (snapshot.data() as OrderDocument) : null;
+}
+
+/** Clears `needsAttention` inside a transaction; the caller records why in a resolution note. */
+export function markOrderHandledInTransaction(tx: Transaction, orderCode: string): void {
+  tx.update(orderRef(orderCode), { needsAttention: false, updatedAt: FieldValue.serverTimestamp() });
 }
 
 /** Updates an existing order inside a transaction; fails the transaction if it does not exist. */

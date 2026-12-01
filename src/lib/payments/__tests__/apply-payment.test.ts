@@ -10,7 +10,7 @@ const unpaid = { amount: 199_000, paidAmount: 0, paidAt: null };
 
 describe("applyPayment", () => {
   it("marks an exact payment paid", () => {
-    expect(applyPayment(unpaid, 199_000, NOW)).toEqual({ paidAmount: 199_000, status: ORDER_STATUS.PAID, paidAt: NOW });
+    expect(applyPayment(unpaid, 199_000, NOW)).toEqual({ paidAmount: 199_000, status: ORDER_STATUS.PAID, paidAt: NOW, needsAttention: false });
   });
 
   it("marks a short payment partial, without paidAt", () => {
@@ -18,6 +18,7 @@ describe("applyPayment", () => {
       paidAmount: 100_000,
       status: ORDER_STATUS.PARTIAL,
       paidAt: null,
+      needsAttention: true,
     });
   });
 
@@ -26,6 +27,7 @@ describe("applyPayment", () => {
       paidAmount: 200_000,
       status: ORDER_STATUS.OVERPAID,
       paidAt: NOW,
+      needsAttention: true,
     });
   });
 
@@ -34,6 +36,7 @@ describe("applyPayment", () => {
       paidAmount: 199_000,
       status: ORDER_STATUS.PAID,
       paidAt: NOW,
+      needsAttention: false,
     });
   });
 
@@ -42,6 +45,7 @@ describe("applyPayment", () => {
       paidAmount: 200_000,
       status: ORDER_STATUS.OVERPAID,
       paidAt: EARLIER,
+      needsAttention: true,
     });
   });
 });

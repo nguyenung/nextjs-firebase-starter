@@ -36,6 +36,7 @@ describe("createOrder", () => {
       paidAmount: 0,
       status: ORDER_STATUS.PENDING,
       paidAt: null,
+      needsAttention: false,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });

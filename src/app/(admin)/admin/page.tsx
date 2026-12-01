@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/auth/guards";
-import { countOrdersByStatus } from "@/lib/db/order-repository";
+import { countOrdersByStatus, countOrdersNeedingAttention } from "@/lib/db/order-repository";
 import { countUnmatchedPaymentTransactions, sumMatchedPaymentAmount } from "@/lib/db/payment-transaction-repository";
 import { ORDER_STATUS } from "@/lib/db/types";
 import { countUsers } from "@/lib/db/user-repository";
@@ -7,7 +7,8 @@ import { formatVnd } from "@/lib/format";
 
 import { PeriodSelect } from "./_components/PeriodSelect";
 import { StatTile } from "./_components/StatTile";
-import { getPeriodStart, parseStatsPeriod, STATS_PERIOD } from "./_lib/period";
+import { getPeriodStart, STATS_PERIOD } from "./_lib/period";
+import { getStatsPeriod } from "./_lib/saved-period";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
 export const instant = false;
@@ -16,11 +17,12 @@ const countFormatter = new Intl.NumberFormat("vi-VN");
 
 export default async function AdminDashboardPage({ searchParams }: PageProps<"/admin">) {
   await requireAdmin();
-  const period = parseStatsPeriod((await searchParams).period);
+  const period = await getStatsPeriod((await searchParams).period);
   const since = getPeriodStart(period, new Date());
 
-  const [orders, revenue, unmatched, users] = await Promise.all([
+  const [orders, needsAction, revenue, unmatched, users] = await Promise.all([
     countOrdersByStatus(since),
+    countOrdersNeedingAttention(),
     sumMatchedPaymentAmount(since),
     countUnmatchedPaymentTransactions(since),
     countUsers(since),
@@ -30,7 +32,6 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/a
   const partial = orders[ORDER_STATUS.PARTIAL];
   const paid = orders[ORDER_STATUS.PAID];
   const overpaid = orders[ORDER_STATUS.OVERPAID];
-  const needsAction = partial + overpaid;
   const count = (value: number) => countFormatter.format(value);
   const isAllTime = period === STATS_PERIOD.ALL;
 
@@ -54,8 +55,9 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/a
         <StatTile
           label="Cần xử lý"
           value={count(needsAction)}
-          hint={`${count(partial)} thiếu tiền, ${count(overpaid)} chuyển dư`}
+          hint="Đơn thiếu hoặc dư tiền chưa xử lý, mọi thời điểm"
           needsAttention={needsAction > 0}
+          href="/admin/orders?period=all&attention=1"
         />
         <StatTile
           label="Giao dịch không khớp"

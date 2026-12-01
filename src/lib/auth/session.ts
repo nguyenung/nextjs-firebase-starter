@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { cache } from "react";
 
 import { getAdminAuth } from "@/lib/firebase/admin";
+import { UI_PREFERENCE_COOKIES } from "@/lib/ui-preferences";
 
 export const SESSION_COOKIE_NAME = "session";
 
@@ -49,9 +50,11 @@ export async function setSessionCookie(idToken: string): Promise<void> {
   });
 }
 
+/** Deletes the session cookie and the signed-in person's UI preferences, which go with the session. */
 export async function clearSessionCookie(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);
+  for (const name of UI_PREFERENCE_COOKIES) cookieStore.delete(name);
 }
 
 /**

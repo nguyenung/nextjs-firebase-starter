@@ -17,9 +17,21 @@ export const STATS_PERIOD_LABELS: Record<StatsPeriod, string> = {
   [STATS_PERIOD.ALL]: "Toàn thời gian",
 };
 
+function asStatsPeriod(value: unknown): StatsPeriod | null {
+  return Object.values(STATS_PERIOD).find((period) => period === value) ?? null;
+}
+
 /** Reads the `period` search param; anything unknown falls back to the default. */
 export function parseStatsPeriod(value: unknown): StatsPeriod {
-  return Object.values(STATS_PERIOD).find((period) => period === value) ?? DEFAULT_STATS_PERIOD;
+  return asStatsPeriod(value) ?? DEFAULT_STATS_PERIOD;
+}
+
+/**
+ * The period to show: the URL's when it names one (a shared link, a dashboard tile), else the
+ * last one picked (kept in a cookie until sign-out), else the default.
+ */
+export function resolveStatsPeriod(param: unknown, saved: string | undefined): StatsPeriod {
+  return asStatsPeriod(param) ?? asStatsPeriod(saved) ?? DEFAULT_STATS_PERIOD;
 }
 
 // The business runs on Vietnam time (UTC+7, no daylight saving), wherever the server is

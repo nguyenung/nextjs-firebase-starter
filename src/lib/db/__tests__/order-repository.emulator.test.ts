@@ -5,6 +5,7 @@ import {
   createOrder,
   getOrderByCode,
   getOrderByCodeInTransaction,
+  countOrdersNeedingAttention,
   listOrders,
   listOrdersByUser,
   updateOrderInTransaction,
@@ -27,7 +28,13 @@ describe("order repository on the emulator", () => {
     await expect(createOrder(newOrder)).resolves.toBe("created");
 
     const order = await getOrderByCode(newOrder.orderCode);
-    expect(order).toMatchObject({ ...newOrder, paidAmount: 0, status: ORDER_STATUS.PENDING, paidAt: null });
+    expect(order).toMatchObject({
+      ...newOrder,
+      paidAmount: 0,
+      status: ORDER_STATUS.PENDING,
+      paidAt: null,
+      needsAttention: false,
+    });
     expect(order?.createdAt).toBeInstanceOf(Timestamp);
     expect(order?.updatedAt).toBeInstanceOf(Timestamp);
   });
@@ -104,6 +111,18 @@ describe("order repository on the emulator", () => {
     const page = await listOrders({ limit: 10, after: null, since: new Date("2025-01-01T00:00:00Z") });
 
     expect(page.items.map((order) => order.orderCode)).toEqual(["DH-T-NEW-2", "DH-T-NEW-1"]);
+    expect(page.total).toBe(2);
+  });
+
+  it("lists and counts only orders that need attention, whenever they were created", async () => {
+    for (const code of ["DH-A-1", "DH-A-2", "DH-A-3"]) await createOrder({ ...newOrder, orderCode: code });
+    const orders = getAdminDb().collection("orders");
+    await orders.doc("DH-A-1").update({ needsAttention: true, createdAt: Timestamp.fromDate(new Date("2020-01-01")) });
+    await orders.doc("DH-A-3").update({ needsAttention: true });
+
+    await expect(countOrdersNeedingAttention()).resolves.toBe(2);
+    const page = await listOrders({ limit: 10, after: null, since: null, needsAttention: true });
+    expect(page.items.map((order) => order.orderCode)).toEqual(["DH-A-3", "DH-A-1"]);
     expect(page.total).toBe(2);
   });
 
