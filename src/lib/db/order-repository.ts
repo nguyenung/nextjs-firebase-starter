@@ -3,6 +3,7 @@ import "server-only";
 import { FieldValue, Timestamp, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
 
 import { isAlreadyExistsError } from "@/lib/db/firestore-errors";
+import { fetchPageByCreatedAt, type Page } from "@/lib/db/pagination";
 import { ORDER_STATUS, type OrderDocument, type OrderStatus } from "@/lib/db/types";
 import { getAdminDb } from "@/lib/firebase/admin";
 
@@ -58,21 +59,9 @@ export async function listOrdersByUser(userId: string, limit: number): Promise<O
   return snapshot.docs.map((doc) => doc.data() as OrderDocument);
 }
 
-export type OrderPage = {
-  orders: OrderDocument[];
-  /** Orders in the period that come before this page; with the page size it gives the page number. */
-  offset: number;
-  /** Orders in the period, across all pages. */
-  total: number;
-  /** Pass as `after` to get the next page; null on the last page. */
-  nextCursor: string | null;
-};
-
 /**
- * One page of all orders, newest first, optionally only those created since a moment. Cursor-based:
- * `after` is the last order code of the previous page, so each page reads only its own documents
- * (an offset would bill the skipped ones). The total and the page position come from count
- * aggregations, billed as one read per 1,000 orders. An unknown cursor starts from the first page.
+ * One page of all orders, newest first, optionally only those created since a moment.
+ * See fetchPageByCreatedAt for the cursor and counts; the cursor is an order code.
  */
 export async function listOrders({
   limit,
@@ -82,31 +71,10 @@ export async function listOrders({
   limit: number;
   after: string | null;
   since: Date | null;
-}): Promise<OrderPage> {
+}): Promise<Page<OrderDocument>> {
   const orders = getAdminDb().collection(ORDERS_COLLECTION);
   const inPeriod = since ? orders.where("createdAt", ">=", Timestamp.fromDate(since)) : orders;
-  const cursor = after ? await orderRef(after).get() : null;
-  const cursorCreatedAt = cursor?.exists ? (cursor.data() as OrderDocument).createdAt : null;
-
-  let pageQuery = inPeriod.orderBy("createdAt", "desc");
-  if (cursor?.exists) pageQuery = pageQuery.startAfter(cursor);
-
-  const [snapshot, total, offset] = await Promise.all([
-    // One extra document tells whether a next page exists
-    pageQuery.limit(limit + 1).get(),
-    inPeriod.count().get(),
-    // Orders up to and including the cursor, i.e. those on earlier pages
-    cursorCreatedAt ? inPeriod.where("createdAt", ">=", cursorCreatedAt).count().get() : null,
-  ]);
-
-  // Only the server writes `orders`, so the stored shape is trusted
-  const page = snapshot.docs.slice(0, limit).map((doc) => doc.data() as OrderDocument);
-  return {
-    orders: page,
-    offset: offset?.data().count ?? 0,
-    total: total.data().count,
-    nextCursor: snapshot.size > limit ? page[page.length - 1].orderCode : null,
-  };
+  return fetchPageByCreatedAt<OrderDocument>(orders, inPeriod, { limit, after });
 }
 
 /**

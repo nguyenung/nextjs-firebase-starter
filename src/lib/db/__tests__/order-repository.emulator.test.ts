@@ -83,15 +83,15 @@ describe("order repository on the emulator", () => {
 
     const first = await listOrders({ limit: 2, after: null, since: null });
     expect(first).toMatchObject({ offset: 0, total: 5, nextCursor: "DH-P-4" });
-    expect(first.orders.map((order) => order.orderCode)).toEqual(["DH-P-5", "DH-P-4"]);
+    expect(first.items.map((order) => order.orderCode)).toEqual(["DH-P-5", "DH-P-4"]);
 
     const second = await listOrders({ limit: 2, after: first.nextCursor, since: null });
     expect(second).toMatchObject({ offset: 2, total: 5 });
-    expect(second.orders.map((order) => order.orderCode)).toEqual(["DH-P-3", "DH-P-2"]);
+    expect(second.items.map((order) => order.orderCode)).toEqual(["DH-P-3", "DH-P-2"]);
 
     const last = await listOrders({ limit: 2, after: second.nextCursor, since: null });
     expect(last).toMatchObject({ offset: 4, total: 5, nextCursor: null });
-    expect(last.orders.map((order) => order.orderCode)).toEqual(["DH-P-1"]);
+    expect(last.items.map((order) => order.orderCode)).toEqual(["DH-P-1"]);
   });
 
   it("lists and counts only orders created since a date", async () => {
@@ -103,7 +103,7 @@ describe("order repository on the emulator", () => {
 
     const page = await listOrders({ limit: 10, after: null, since: new Date("2025-01-01T00:00:00Z") });
 
-    expect(page.orders.map((order) => order.orderCode)).toEqual(["DH-T-NEW-2", "DH-T-NEW-1"]);
+    expect(page.items.map((order) => order.orderCode)).toEqual(["DH-T-NEW-2", "DH-T-NEW-1"]);
     expect(page.total).toBe(2);
   });
 
@@ -119,7 +119,7 @@ describe("order repository on the emulator", () => {
 
     const page = await listOrders({ limit: 2, after: "DH-GONE", since: null });
     expect(page).toMatchObject({ offset: 0, total: 1 });
-    expect(page.orders.map((order) => order.orderCode)).toEqual([newOrder.orderCode]);
+    expect(page.items.map((order) => order.orderCode)).toEqual([newOrder.orderCode]);
   });
 
   it("fails the transaction instead of creating an order that does not exist", async () => {

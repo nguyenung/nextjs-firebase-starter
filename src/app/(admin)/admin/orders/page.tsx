@@ -1,7 +1,5 @@
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
-import { buttonClasses } from "@/components/Button";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { requireAdmin } from "@/lib/auth/guards";
 import { listOrders } from "@/lib/db/order-repository";
@@ -10,7 +8,9 @@ import { formatDateTime, formatVnd } from "@/lib/format";
 import { adminOrderPath } from "@/lib/orders";
 import { getProductByCode } from "@/lib/products";
 
+import { Pagination } from "../_components/Pagination";
 import { PeriodSelect } from "../_components/PeriodSelect";
+import { pagePosition, parseCursor } from "../_lib/pagination";
 import { getPeriodStart, parseStatsPeriod, STATS_PERIOD_LABELS } from "../_lib/period";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
@@ -20,25 +20,19 @@ const PAGE_SIZE = 20;
 
 const countFormatter = new Intl.NumberFormat("vi-VN");
 
-/** The `after` cursor is an order code; anything else (e.g. a `/`, which breaks a document path) is ignored. */
-function parseCursor(value: unknown): string | null {
-  return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : null;
-}
-
 export default async function AdminOrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   await requireAdmin();
   const params = await searchParams;
   const period = parseStatsPeriod(params.period);
   const after = parseCursor(params.after);
-  const { orders, offset, total, nextCursor } = await listOrders({
+  const { items: orders, offset, total, nextCursor } = await listOrders({
     limit: PAGE_SIZE,
     after,
     since: getPeriodStart(period, new Date()),
   });
   const users = await getUsersByIds(orders.map((order) => order.userId));
 
-  const page = Math.floor(offset / PAGE_SIZE) + 1;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const { page, pageCount } = pagePosition(offset, total, PAGE_SIZE);
 
   return (
     <section className="w-full px-6 py-8">
@@ -96,26 +90,12 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
         </div>
       )}
 
-      {/* Cursor pagination goes forward only; "first page" replaces a "previous" link */}
-      <nav className="mt-4 flex flex-wrap items-center justify-end gap-3" aria-label="Phân trang">
-        <span className="text-sm text-foreground/70">
-          Trang {page} / {pageCount}
-        </span>
-        {after && (
-          <Link href={`/admin/orders?period=${period}`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
-            Về trang đầu
-          </Link>
-        )}
-        {nextCursor && (
-          <Link
-            href={`/admin/orders?period=${period}&after=${nextCursor}`}
-            className={buttonClasses({ variant: "secondary", size: "sm" })}
-          >
-            Trang sau
-            <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        )}
-      </nav>
+      <Pagination
+        page={page}
+        pageCount={pageCount}
+        firstHref={`/admin/orders?period=${period}`}
+        nextHref={nextCursor ? `/admin/orders?period=${period}&after=${nextCursor}` : null}
+      />
     </section>
   );
 }

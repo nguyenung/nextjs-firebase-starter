@@ -3,6 +3,7 @@ import "server-only";
 import { FieldValue, Timestamp, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
 
 import { isAlreadyExistsError } from "@/lib/db/firestore-errors";
+import { fetchPageByCreatedAt, type Page } from "@/lib/db/pagination";
 import { USER_ROLE, type UserDocument } from "@/lib/db/types";
 import { getAdminDb } from "@/lib/firebase/admin";
 
@@ -69,4 +70,10 @@ export async function countUsers(since: Date | null): Promise<number> {
   const users = getAdminDb().collection(USERS_COLLECTION);
   const query = since ? users.where("createdAt", ">=", Timestamp.fromDate(since)) : users;
   return (await query.count().get()).data().count;
+}
+
+/** One page of all users, newest first. See fetchPageByCreatedAt; the cursor is a uid. */
+export async function listUsers({ limit, after }: { limit: number; after: string | null }): Promise<Page<UserDocument>> {
+  const users = getAdminDb().collection(USERS_COLLECTION);
+  return fetchPageByCreatedAt<UserDocument>(users, users, { limit, after });
 }

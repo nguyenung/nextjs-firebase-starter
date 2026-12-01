@@ -2,7 +2,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { USER_ROLE } from "@/lib/db/types";
-import { getUsersByIds } from "@/lib/db/user-repository";
+import { getUsersByIds, listUsers } from "@/lib/db/user-repository";
 import { getServerEnv } from "@/lib/env/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 
@@ -28,5 +28,24 @@ describe("getUsersByIds on the emulator", () => {
 
   it("skips Firestore for an empty list", async () => {
     await expect(getUsersByIds([])).resolves.toEqual(new Map());
+  });
+});
+
+describe("listUsers on the emulator", () => {
+  it("pages through users newest first, with the total and each page's offset", async () => {
+    const users = getAdminDb().collection("users");
+    for (const [i, id] of ["u1", "u2", "u3"].entries()) {
+      const at = Timestamp.fromMillis(1_000 * (i + 1));
+      await users.doc(id).set({ email: `${id}@example.com`, name: null, role: USER_ROLE.USER, createdAt: at, updatedAt: at });
+    }
+
+    const first = await listUsers({ limit: 2, after: null });
+    expect(first).toMatchObject({ offset: 0, total: 3, nextCursor: "u2" });
+    expect(first.items.map((user) => user.id)).toEqual(["u3", "u2"]);
+    expect(first.items[0].email).toBe("u3@example.com");
+
+    const second = await listUsers({ limit: 2, after: first.nextCursor });
+    expect(second).toMatchObject({ offset: 2, total: 3, nextCursor: null });
+    expect(second.items.map((user) => user.id)).toEqual(["u1"]);
   });
 });
