@@ -63,6 +63,9 @@ Check the code before assuming a file or script exists.
 | `pnpm build` | Production build |
 | `pnpm emulators` | Firebase Auth + Firestore emulators (project `demo-firebase-starter`, UI on port 4000); data persists in `.firebase/emulator-data` |
 | `pnpm seed:notifications --email <to>` | Queue sample notification jobs in the emulator (emulator only); then call `/api/cron/notifications` with `CRON_SECRET` |
+| `pnpm --filter worker test` | Worker unit tests (separate package, not part of `pnpm test`) |
+| `pnpm --filter worker typecheck` | Worker typecheck (its own `tsconfig.json`; root checks exclude `worker/`) |
+| `pnpm --filter worker dev` | Run the worker locally; trigger the cron with `curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"` (reads `worker/.dev.vars`) |
 
 ## Environment
 Copy `.env.example` to `.env.local`: its defaults point the app at the local emulators, so
@@ -106,7 +109,8 @@ Read only the ones relevant to the task:
 - Report verification results honestly, including failures.
 
 ### Verification
-- Run `pnpm lint`, `pnpm typecheck`, and `pnpm test` after changes.
+- Run `pnpm lint`, `pnpm typecheck`, and `pnpm test` after changes; for changes in `worker/`, run
+  `pnpm --filter worker typecheck` and `pnpm --filter worker test` instead.
 - Check behavior and UI on the user's running dev server (`http://localhost:3000`, see
   `.next/dev/lock`) instead of starting another server; use the browser pane for visual checks.
   If it serves stale output (hot reload can miss root layout/metadata changes), ask the user to restart it.

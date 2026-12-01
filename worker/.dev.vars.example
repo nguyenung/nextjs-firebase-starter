@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `pnpm --filter worker dev` (wrangler reads it; it is gitignored).
+# APP_URL points at the local Next dev server; CRON_SECRET must match the web app's .env.local.
+APP_URL=http://127.0.0.1:3000
+CRON_SECRET=

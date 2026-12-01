@@ -106,7 +106,7 @@ Dự kiến cho các task sau (npm, 2026-10-29; kiểm tra lại khi cài):
 | resend | 6.38.1 (đã cài ở task 6.2) | |
 | zod | 4.6.7 (đã cài ở task 3.1) | |
 | vitest | 5.0.5 (đã cài ở task 1.3) | ^22.12, ^24 hoặc >= 26 |
-| wrangler | 4.155.0 | >= 22 |
+| wrangler | 4.162.0 (đã cài ở task 9.1; bản ít nhất 2 tuần tuổi lúc cài) | >= 22 |
 | @firebase/rules-unit-testing | 6.0.0 (đã cài ở task 5.2) | |
 | firebase-tools (devDependency, emulator) | 15.34.2 (đã cài ở task 3.3) | |
 
