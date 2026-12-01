@@ -36,7 +36,8 @@ function describe(notice: Notice): { title: string; detail: string; href: string
     return {
       title: `Tiền vào không khớp đơn: ${formatVnd(notice.amount)}`,
       detail: notice.orderCode ? `Mã trong nội dung: ${notice.orderCode}` : "Không có mã đơn trong nội dung",
-      href: null,
+      // Notice ids are `payment_<sepayId>`
+      href: `/admin/transactions/${notice.id.replace(/^payment_/, "")}`,
     };
   }
   return {

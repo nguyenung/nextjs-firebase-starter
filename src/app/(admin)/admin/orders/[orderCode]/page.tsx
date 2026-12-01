@@ -150,9 +150,13 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
         <Table
           headers={["SePay ID", "Thời gian (ngân hàng)", "Số tiền", "Ngân hàng", "Tài khoản nhận", "Mã tham chiếu", "Nội dung"]}
           rows={transactions.map((transaction) => [
-            <code key="id" className="text-xs">
+            <Link
+              key="id"
+              href={`/admin/transactions/${transaction.id}`}
+              className="text-xs text-blue-600 underline dark:text-blue-400"
+            >
               {transaction.id}
-            </code>,
+            </Link>,
             formatDateTime(transaction.transactionDate.toDate()),
             <span key="amount" className="tabular-nums">
               {formatVnd(transaction.amount)}

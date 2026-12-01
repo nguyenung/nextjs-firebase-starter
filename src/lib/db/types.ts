@@ -103,6 +103,8 @@ export const PAYMENT_TRANSACTION_STATUS = {
   MATCHED: "matched",
   /** No order code in the transfer, or no such order; left for an admin to reconcile. */
   UNMATCHED: "unmatched",
+  /** Unmatched, and an admin decided it belongs to no order (e.g. a mistaken transfer, refunded). */
+  IGNORED: "ignored",
 } as const;
 
 export type PaymentTransactionStatus = (typeof PAYMENT_TRANSACTION_STATUS)[keyof typeof PAYMENT_TRANSACTION_STATUS];
@@ -126,6 +128,16 @@ export type PaymentTransactionDocument = {
   accountNumber: string | null;
   referenceCode: string | null;
   createdAt: Timestamp;
+  /** Set when an admin settled an unmatched transfer: attached it to an order, or ignored it. */
+  resolution?: PaymentResolution;
+};
+
+export type PaymentResolution = {
+  byId: string;
+  /** Copied at write time, so the record still shows who did it if the user changes or goes away. */
+  byEmail: string | null;
+  at: Timestamp;
+  note: string | null;
 };
 
 /** Site-wide switches stored in the single `settings/site` document. */

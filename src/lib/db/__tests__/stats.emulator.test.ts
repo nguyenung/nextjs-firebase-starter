@@ -49,7 +49,7 @@ describe("admin stats on the emulator", () => {
   it("reports zeros for an empty database", async () => {
     await expect(countOrdersByStatus(null)).resolves.toEqual({ pending: 0, partial: 0, paid: 0, overpaid: 0 });
     await expect(sumMatchedPaymentAmount(null)).resolves.toBe(0);
-    await expect(countUnmatchedPaymentTransactions(null)).resolves.toBe(0);
+    await expect(countUnmatchedPaymentTransactions()).resolves.toBe(0);
     await expect(countUsers(null)).resolves.toBe(0);
   });
 
@@ -64,7 +64,7 @@ describe("admin stats on the emulator", () => {
     await expect(countOrdersByStatus(SINCE)).resolves.toEqual({ pending: 1, partial: 1, paid: 1, overpaid: 0 });
   });
 
-  it("sums matched transfers and counts unmatched ones, all time or since a date", async () => {
+  it("sums matched transfers since a date, and counts all unmatched ones", async () => {
     await seedTransaction("1", PAYMENT_TRANSACTION_STATUS.MATCHED, 199_000);
     await seedTransaction("2", PAYMENT_TRANSACTION_STATUS.MATCHED, 100_000, BEFORE);
     await seedTransaction("3", PAYMENT_TRANSACTION_STATUS.UNMATCHED, 50_000);
@@ -72,8 +72,8 @@ describe("admin stats on the emulator", () => {
 
     await expect(sumMatchedPaymentAmount(null)).resolves.toBe(299_000);
     await expect(sumMatchedPaymentAmount(SINCE)).resolves.toBe(199_000);
-    await expect(countUnmatchedPaymentTransactions(null)).resolves.toBe(2);
-    await expect(countUnmatchedPaymentTransactions(SINCE)).resolves.toBe(1);
+    // Open work: counted whenever it arrived
+    await expect(countUnmatchedPaymentTransactions()).resolves.toBe(2);
   });
 
   it("counts users, all time or signed up since a date", async () => {

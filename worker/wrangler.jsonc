@@ -1,0 +1,23 @@
+// Cloudflare Worker that drives the web app's cron endpoints.
+// https://developers.cloudflare.com/workers/wrangler/configuration/
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "firebase-starter-cron",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-15",
+  // Cron only: no public URL, so nothing on the internet can invoke the worker
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": {
+    // Every minute: notification retries start at 1 minute, so a slower cron delays every email
+    "crons": ["* * * * *"]
+  },
+  "vars": {
+    // Origin of the deployed web app, without a trailing slash; override per environment
+    "APP_URL": "https://example.com"
+  },
+  // CRON_SECRET is a secret: `wrangler secret put CRON_SECRET` (same value as the web app's)
+  "observability": {
+    "enabled": true
+  }
+}

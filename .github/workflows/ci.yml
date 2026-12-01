@@ -1,0 +1,79 @@
+# Checks every pull request and every push to main. Deploys nothing and needs no secrets:
+# Firebase runs as `demo-*` projects, which only the emulators serve.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same branch or pull request cancels the run it replaces
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Placeholder config for the build, as in .env.example: a demo project on the emulators
+      NEXT_PUBLIC_FIREBASE_API_KEY: demo-api-key
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: demo-firebase-starter.firebaseapp.com
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: demo-firebase-starter
+      NEXT_PUBLIC_FIREBASE_APP_ID: demo-app-id
+      NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST: 127.0.0.1:8082
+      NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      FIREBASE_PROJECT_ID: demo-firebase-starter
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8082
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+    steps:
+      - uses: actions/checkout@v7
+      # Version from `packageManager` in package.json
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test
+      # The root checks skip worker/, a separate package with its own tsconfig and tests
+      - name: Worker typecheck
+        run: pnpm --filter worker typecheck
+      - name: Worker tests
+        run: pnpm --filter worker test
+      - name: Build
+        run: pnpm build
+
+  emulator-tests:
+    name: Emulator tests (rules, repositories, payment flow)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # The Firebase emulators run on Java
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: pnpm install --frozen-lockfile
+
+      # Starts Auth and Firestore on the test project, runs the tests, then stops them.
+      # vitest.emulator.config.mts points the tests at the same project and ports.
+      - name: Emulator tests
+        run: pnpm exec firebase emulators:exec --project demo-firebase-starter-test --only auth,firestore "pnpm test:emulator"

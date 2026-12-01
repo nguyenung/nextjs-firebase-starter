@@ -2,8 +2,10 @@ import "server-only";
 
 import { AggregateField, Timestamp, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
 
+import { fetchPageByCreatedAt, type Page } from "@/lib/db/pagination";
 import {
   PAYMENT_TRANSACTION_STATUS,
+  type PaymentResolution,
   type PaymentTransactionDocument,
   type PaymentTransactionStatus,
 } from "@/lib/db/types";
@@ -17,6 +19,30 @@ function paymentTransactionRef(sepayId: string) {
 
 export async function paymentTransactionExistsInTransaction(tx: Transaction, sepayId: string): Promise<boolean> {
   return (await tx.get(paymentTransactionRef(sepayId))).exists;
+}
+
+export async function getPaymentTransaction(sepayId: string): Promise<PaymentTransaction | null> {
+  const snapshot = await paymentTransactionRef(sepayId).get();
+  // Only the server writes `paymentTransactions`, so the stored shape is trusted
+  return snapshot.exists ? { ...(snapshot.data() as PaymentTransactionDocument), id: snapshot.id } : null;
+}
+
+export async function getPaymentTransactionInTransaction(
+  tx: Transaction,
+  sepayId: string,
+): Promise<PaymentTransaction | null> {
+  const snapshot = await tx.get(paymentTransactionRef(sepayId));
+  // Only the server writes `paymentTransactions`, so the stored shape is trusted
+  return snapshot.exists ? { ...(snapshot.data() as PaymentTransactionDocument), id: snapshot.id } : null;
+}
+
+/** Records how an admin settled an unmatched transfer; fails the transaction if it does not exist. */
+export function resolvePaymentTransactionInTransaction(
+  tx: Transaction,
+  sepayId: string,
+  patch: { status: PaymentTransactionStatus; orderCode: string | null; resolution: PaymentResolution },
+): void {
+  tx.update(paymentTransactionRef(sepayId), patch);
 }
 
 /** Records `paymentTransactions/{sepayId}`; the transaction fails if it already exists. */
@@ -42,10 +68,32 @@ export async function sumMatchedPaymentAmount(since: Date | null): Promise<numbe
   return snapshot.data().total;
 }
 
-/** Transfers that could not be matched to an order and need an admin to reconcile them. */
-export async function countUnmatchedPaymentTransactions(since: Date | null): Promise<number> {
-  const snapshot = await transactionsWithStatus(PAYMENT_TRANSACTION_STATUS.UNMATCHED, since).count().get();
+/**
+ * Transfers that could not be matched to an order and still wait for an admin, whenever they
+ * arrived: open work does not expire with a time range.
+ */
+export async function countUnmatchedPaymentTransactions(): Promise<number> {
+  const snapshot = await transactionsWithStatus(PAYMENT_TRANSACTION_STATUS.UNMATCHED, null).count().get();
   return snapshot.data().count;
+}
+
+/**
+ * One page of transfers, newest first by arrival, optionally only those still unmatched. See
+ * fetchPageByCreatedAt; the cursor is a SePay id. The unmatched filter needs the
+ * `paymentTransactions (status, createdAt)` indexes.
+ */
+export async function listPaymentTransactions({
+  limit,
+  after,
+  unmatchedOnly,
+}: {
+  limit: number;
+  after: string | null;
+  unmatchedOnly: boolean;
+}): Promise<Page<PaymentTransactionDocument>> {
+  const transactions = getAdminDb().collection(PAYMENT_TRANSACTIONS_COLLECTION);
+  const query = unmatchedOnly ? transactions.where("status", "==", PAYMENT_TRANSACTION_STATUS.UNMATCHED) : transactions;
+  return fetchPageByCreatedAt<PaymentTransactionDocument>(transactions, query, { limit, after });
 }
 
 export type PaymentTransaction = PaymentTransactionDocument & {
@@ -54,7 +102,7 @@ export type PaymentTransaction = PaymentTransactionDocument & {
 };
 
 /**
- * Transfers matched to an order, oldest first. An order has only a few, so they are sorted here
+ * Transfers applied to an order, oldest first. An order has only a few, so they are sorted here
  * rather than by Firestore, which keeps the query on the automatic single-field index.
  */
 export async function listPaymentTransactionsByOrder(orderCode: string): Promise<PaymentTransaction[]> {
@@ -63,7 +111,11 @@ export async function listPaymentTransactionsByOrder(orderCode: string): Promise
     .where("orderCode", "==", orderCode)
     .get();
   // Only the server writes `paymentTransactions`, so the stored shape is trusted
-  return snapshot.docs
-    .map((doc) => ({ ...(doc.data() as PaymentTransactionDocument), id: doc.id }))
-    .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
+  return (
+    snapshot.docs
+      .map((doc) => ({ ...(doc.data() as PaymentTransactionDocument), id: doc.id }))
+      // An unmatched or ignored transfer may carry a code it was never applied to
+      .filter((transaction) => transaction.status === PAYMENT_TRANSACTION_STATUS.MATCHED)
+      .sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis())
+  );
 }
