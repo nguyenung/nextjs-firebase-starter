@@ -16,7 +16,7 @@ const SECRET = "e2e-webhook-secret";
 vi.stubEnv("SEPAY_WEBHOOK_SECRET", SECRET);
 
 const ORDER_CODE = "DH00000777";
-const COLLECTIONS = ["orders", "users", "settings", "paymentTransactions", "notificationJobs"];
+const COLLECTIONS = ["orders", "users", "settings", "paymentTransactions", "notificationJobs", "adminNotifications"];
 const DRY_RUN = { email: null, message: null };
 
 /** A webhook call signed the way SePay signs it. */

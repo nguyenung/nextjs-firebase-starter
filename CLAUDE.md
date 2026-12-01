@@ -27,7 +27,8 @@ Check the code before assuming a file or script exists.
   httpOnly `session` cookie. Server code resolves the user with `requireUser()` / `requireAdmin()`
   from `src/lib/auth/guards.ts`. The `users/{uid}` document is created server-side when the session is created.
 - Data: all writes and almost all reads go through the Admin SDK in `src/lib/db`. The client SDK is
-  used only for sign-in and the realtime order-status listener on the payment page.
+  used only for sign-in and two realtime listeners: order status on the payment page and admin
+  notifications (`adminNotifications`, admins only) in the admin area.
 - Notifications: `src/lib/notifications` writes jobs to the `notificationJobs` outbox (with `channel`:
   `email` | `message`) inside transactions; a cron processor dispatches them to `EmailProvider`
   (Resend) or `MessageProvider` (Telegram).

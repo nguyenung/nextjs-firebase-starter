@@ -2,7 +2,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { USER_ROLE } from "@/lib/db/types";
-import { getUsersByIds, listUsers } from "@/lib/db/user-repository";
+import { getUserById, getUsersByIds, listUsers, setNotificationsReadAt } from "@/lib/db/user-repository";
 import { getServerEnv } from "@/lib/env/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 
@@ -47,5 +47,19 @@ describe("listUsers on the emulator", () => {
     const second = await listUsers({ limit: 2, after: first.nextCursor });
     expect(second).toMatchObject({ offset: 2, total: 3, nextCursor: null });
     expect(second.items.map((user) => user.id)).toEqual(["u1"]);
+  });
+});
+
+describe("setNotificationsReadAt on the emulator", () => {
+  it("stores the read marker on the user", async () => {
+    const now = Timestamp.now();
+    await getAdminDb()
+      .collection("users")
+      .doc("ada")
+      .set({ email: null, name: null, role: USER_ROLE.ADMIN, createdAt: now, updatedAt: now });
+
+    await setNotificationsReadAt("ada", Timestamp.fromMillis(1_700_000_000_000));
+
+    expect((await getUserById("ada"))?.notificationsReadAt?.toMillis()).toBe(1_700_000_000_000);
   });
 });

@@ -8,6 +8,17 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Admin pages listen to in-app notifications in realtime. The role is read from the user's
+    // document, which only the server writes, so a client cannot grant itself the role.
+    function isAdmin() {
+      return request.auth != null
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
+    }
+
+    match /adminNotifications/{notificationId} {
+      allow read: if isAdmin();
+    }
+
     // The payment page listens to its own order in realtime. Only single-document reads are
     // allowed (no queries), and only for the order's owner.
     match /orders/{orderCode} {

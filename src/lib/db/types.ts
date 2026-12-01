@@ -12,6 +12,8 @@ export type UserDocument = {
   email: string | null;
   name: string | null;
   role: UserRole;
+  /** Admins only: admin notifications created before this are read. Missing until the first read. */
+  notificationsReadAt?: Timestamp;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
@@ -49,6 +51,32 @@ export type OrderDocument = {
   needsAttention: boolean;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+};
+
+export const ADMIN_NOTIFICATION_TYPE = {
+  /** Money arrived and was applied to an order. */
+  PAYMENT_RECEIVED: "payment_received",
+  /** Money arrived that matches no order. */
+  PAYMENT_UNMATCHED: "payment_unmatched",
+} as const;
+
+export type AdminNotificationType = (typeof ADMIN_NOTIFICATION_TYPE)[keyof typeof ADMIN_NOTIFICATION_TYPE];
+
+/**
+ * `adminNotifications/{id}`: in-app notices for admins, read in realtime by the admin pages through
+ * the client SDK (rules allow admins only). Written by the server in the transaction that records
+ * the event; the id comes from the event, so a retried event cannot notify twice.
+ */
+export type AdminNotificationDocument = {
+  type: AdminNotificationType;
+  amount: number;
+  /** The matched order; for an unmatched transfer, the code found in the memo, if any. */
+  orderCode: string | null;
+  /** The order's status after the payment; null when unmatched. */
+  orderStatus: OrderStatus | null;
+  /** Who paid, e.g. the customer's email; null when unknown. */
+  customer: string | null;
+  createdAt: Timestamp;
 };
 
 export const ORDER_NOTE_KIND = {

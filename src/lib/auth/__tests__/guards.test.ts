@@ -37,6 +37,7 @@ describe("requireUser", () => {
       email: "a@example.com",
       name: "An",
       role: USER_ROLE.USER,
+      notificationsReadAt: null,
     });
     expect(getUserById).toHaveBeenCalledWith("user-1");
   });
@@ -60,6 +61,16 @@ describe("requireUser", () => {
     await expect(requireUser()).rejects.toThrow(RedirectError);
     expect(redirect).toHaveBeenCalledWith(SIGN_IN_REDIRECT_PATH);
   });
+});
+
+it("exposes the admin-notification read marker in epoch ms", async () => {
+  vi.mocked(getSessionUserId).mockResolvedValue("admin-1");
+  vi.mocked(getUserById).mockResolvedValue({
+    ...userDocument(USER_ROLE.ADMIN),
+    notificationsReadAt: Timestamp.fromMillis(1_700_000_000_000),
+  });
+
+  await expect(requireUser()).resolves.toMatchObject({ notificationsReadAt: 1_700_000_000_000 });
 });
 
 describe("requireAdmin", () => {

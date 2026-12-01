@@ -5,8 +5,10 @@
 - Pages and layouts are Server Components by default. Add `"use client"` only to components that
   need state, effects, or browser APIs, and keep them as small leaves.
 - The browser talks to the server only through Server Actions and route handlers.
-- The Firebase client SDK is used for two things only: Google sign-in and the realtime order-status
-  listener on the payment page. Everything else goes through the server with the Admin SDK.
+- The Firebase client SDK is used for three things only: Google sign-in, the realtime order-status
+  listener on the payment page, and the realtime admin-notification listener (bell) in the admin area.
+  Everything else goes through the server with the Admin SDK. Each listener has a rule that opens only
+  what it reads, with rules tests.
 - SDK entry points: `src/lib/firebase/admin.ts` (`server-only`: `getAdminApp/Db/Auth()`) and
   `src/lib/firebase/client.ts` (`client-only`: `getClientApp/Auth/Db()`). Both initialize on first use.
 

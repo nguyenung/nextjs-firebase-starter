@@ -13,8 +13,8 @@ Dự án tham chiếu: `~/Learning/ai/workshop`. Đây là nguồn ý tưởng v
 | Repo | Cấu trúc phẳng: app Next.js nằm ở root, code trong `src/`. Cloudflare Worker nằm ở `worker/`, là package riêng trong pnpm workspace (thêm ở task 9.1) |
 | Auth | Firebase Auth (Google) ở client. Server dùng **session cookie** (`httpOnly`) do admin SDK tạo. Không truyền `idToken` qua từng action |
 | Quyền admin | `role` trong document `users/{uid}`, đọc ở mỗi request admin để thu hồi có hiệu lực ngay |
-| Dữ liệu | Mọi thao tác ghi và phần lớn thao tác đọc đi qua server bằng admin SDK. Client SDK **chỉ** dùng để nghe realtime trạng thái đơn ở trang thanh toán |
-| Firestore rules | Mặc định chặn hết. Chỉ mở quyền đọc document đơn hàng của chính user (phục vụ realtime) |
+| Dữ liệu | Mọi thao tác ghi và phần lớn thao tác đọc đi qua server bằng admin SDK. Client SDK **chỉ** dùng để nghe realtime: trạng thái đơn ở trang thanh toán, và thông báo nội bộ cho admin |
+| Firestore rules | Mặc định chặn hết. Chỉ mở quyền đọc document đơn hàng của chính user, và `adminNotifications` cho admin (phục vụ realtime) |
 | Thông báo | Hai interface theo kênh: `EmailProvider` (adapter: Resend) và `MessageProvider` (adapter: Telegram; sau này Slack, Discord, Zalo...). Dùng chung một outbox: ghi job vào `notificationJobs` trong transaction, kèm trường `channel`; cron xử lý và chọn provider theo kênh. Có chế độ dry-run |
 | Thanh toán | SePay webhook: kiểm tra HMAC và timestamp, chống xử lý trùng, xử lý trong transaction |
 | Cron | Cloudflare Worker (cron trigger) gọi `/api/cron/*` của web kèm `CRON_SECRET`. Sau này có thể mở rộng sang Cloudflare Queues |

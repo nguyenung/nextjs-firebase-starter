@@ -17,11 +17,11 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
 }
 
 async function RequireAdmin({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   // Inside the check, so visitors who are not admins never see the admin links
   return (
     <>
-      <AdminNav />
+      <AdminNav notificationsReadAt={admin.notificationsReadAt} />
       {children}
     </>
   );

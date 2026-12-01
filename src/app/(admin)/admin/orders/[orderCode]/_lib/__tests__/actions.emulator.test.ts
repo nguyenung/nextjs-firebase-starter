@@ -34,7 +34,7 @@ beforeEach(async () => {
 
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.mocked(requireAdmin).mockResolvedValue({ id: "admin-1", email: "admin@example.com", name: null, role: USER_ROLE.ADMIN });
+  vi.mocked(requireAdmin).mockResolvedValue({ id: "admin-1", email: "admin@example.com", name: null, role: USER_ROLE.ADMIN, notificationsReadAt: null });
   await createOrder({ orderCode: ORDER_CODE, userId: "user-1", productCode: "basic", amount: 199_000 });
 });
 

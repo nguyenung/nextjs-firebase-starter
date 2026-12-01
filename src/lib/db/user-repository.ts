@@ -49,6 +49,11 @@ export async function getUserById(uid: string): Promise<UserDocument | null> {
   return snapshot.data() as UserDocument;
 }
 
+/** Moves the user's admin-notification read marker; everything created before `at` counts as read. */
+export async function setNotificationsReadAt(uid: string, at: Timestamp): Promise<void> {
+  await userRef(uid).update({ notificationsReadAt: at, updatedAt: FieldValue.serverTimestamp() });
+}
+
 /** Users by id in one round trip; ids without a document are left out of the map. */
 export async function getUsersByIds(uids: string[]): Promise<Map<string, UserDocument>> {
   const unique = [...new Set(uids)];

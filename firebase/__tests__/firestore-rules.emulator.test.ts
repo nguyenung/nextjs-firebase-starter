@@ -26,6 +26,8 @@ beforeEach(async () => {
     const db = context.firestore();
     await db.doc("orders/DH-ALICE").set({ orderCode: "DH-ALICE", userId: "alice", amount: 199000 });
     await db.doc("users/alice").set({ email: "alice@example.com", role: "user" });
+    await db.doc("users/ada").set({ email: "ada@example.com", role: "admin" });
+    await db.doc("adminNotifications/payment_1").set({ type: "payment_received", amount: 199000 });
     await db.doc("settings/site").set({ sendUserPaymentEmail: true });
     await db.doc("orders/DH-ALICE/notes/n1").set({ kind: "note", text: "Admin only", authorId: "admin" });
   });
@@ -71,6 +73,34 @@ describe("orders", () => {
     await assertFails(order.update({ status: "paid" }));
     await assertFails(order.delete());
     await assertFails(asAlice().doc("orders/DH-NEW").set({ userId: "alice" }));
+  });
+});
+
+describe("adminNotifications", () => {
+  const asAda = () => testEnv.authenticatedContext("ada").firestore();
+
+  it("lets an admin read and list notifications", async () => {
+    await assertSucceeds(asAda().doc("adminNotifications/payment_1").get());
+    await assertSucceeds(asAda().collection("adminNotifications").orderBy("createdAt", "desc").limit(10).get());
+  });
+
+  it("denies a signed-in user who is not an admin", async () => {
+    await assertFails(asAlice().doc("adminNotifications/payment_1").get());
+    await assertFails(asAlice().collection("adminNotifications").get());
+  });
+
+  it("denies a signed-in user without a users document", async () => {
+    await assertFails(testEnv.authenticatedContext("nobody").firestore().collection("adminNotifications").get());
+  });
+
+  it("denies signed-out visitors", async () => {
+    await assertFails(testEnv.unauthenticatedContext().firestore().collection("adminNotifications").get());
+  });
+
+  it("denies every write, even from an admin", async () => {
+    await assertFails(asAda().doc("adminNotifications/payment_1").update({ amount: 1 }));
+    await assertFails(asAda().doc("adminNotifications/payment_2").set({ amount: 1 }));
+    await assertFails(asAda().doc("adminNotifications/payment_1").delete());
   });
 });
 

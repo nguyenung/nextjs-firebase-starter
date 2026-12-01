@@ -15,7 +15,8 @@ Extract a type only when it is reused; don't create type files in advance.
   Never share them with code that uses the client SDK.
 - Timestamps are not serializable. Before passing data to a Client Component, map it to a plain
   DTO (dates as ISO strings or epoch milliseconds).
-- The payment page listener (client SDK) declares its own minimal type for the fields it reads.
+- Each client SDK listener (payment page, admin notification bell) declares its own minimal type for
+  the fields it reads.
 
 ## Constants and unions
 

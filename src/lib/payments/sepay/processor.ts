@@ -2,6 +2,7 @@ import "server-only";
 
 import { Timestamp } from "firebase-admin/firestore";
 
+import { createAdminNotificationInTransaction } from "@/lib/db/admin-notification-repository";
 import { getOrderByCodeInTransaction, updateOrderInTransaction } from "@/lib/db/order-repository";
 import {
   createPaymentTransactionInTransaction,
@@ -9,6 +10,7 @@ import {
 } from "@/lib/db/payment-transaction-repository";
 import { getSiteSettings } from "@/lib/db/settings-repository";
 import {
+  ADMIN_NOTIFICATION_TYPE,
   NOTIFICATION_CHANNEL,
   NOTIFICATION_TEMPLATE,
   PAYMENT_TRANSACTION_STATUS,
@@ -68,11 +70,29 @@ export async function processSepayTransaction(transaction: SepayTransaction): Pr
 
     if (!order || !orderCode) {
       console.warn("[sepay] Unmatched transfer", { sepayId: transaction.id, orderCode });
+      createAdminNotificationInTransaction(tx, `payment_${transaction.id}`, {
+        type: ADMIN_NOTIFICATION_TYPE.PAYMENT_UNMATCHED,
+        amount: transaction.amount,
+        orderCode,
+        orderStatus: null,
+        customer: null,
+        createdAt: now,
+      });
       return { outcome: "unmatched", orderCode };
     }
 
     const patch = applyPayment(order, transaction.amount, now);
     updateOrderInTransaction(tx, orderCode, patch);
+
+    // In-app notice for admins; unlike the email and Telegram jobs, it has no on/off setting
+    createAdminNotificationInTransaction(tx, `payment_${transaction.id}`, {
+      type: ADMIN_NOTIFICATION_TYPE.PAYMENT_RECEIVED,
+      amount: transaction.amount,
+      orderCode,
+      orderStatus: patch.status,
+      customer: user?.email ?? null,
+      createdAt: now,
+    });
 
     // Job ids use the SePay id: one notification per incoming payment
     if (settings.sendUserPaymentEmail && user?.email) {

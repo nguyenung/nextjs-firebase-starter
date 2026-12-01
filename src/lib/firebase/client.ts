@@ -33,8 +33,9 @@ export function getClientAuth(): Auth {
 let clientDb: Firestore | undefined;
 
 /**
- * Client Firestore, restricted by security rules. Use it only for the realtime order-status
- * listener on the payment page; all other reads and writes go through the server.
+ * Client Firestore, restricted by security rules. Use it only for the realtime listeners: order
+ * status on the payment page and admin notifications in the admin area. All other reads and
+ * writes go through the server.
  */
 export function getClientDb(): Firestore {
   if (!clientDb) {

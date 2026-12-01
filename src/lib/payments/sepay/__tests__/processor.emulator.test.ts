@@ -16,7 +16,7 @@ import type { SepayTransaction } from "@/lib/payments/sepay/parse";
 import { processSepayTransaction } from "@/lib/payments/sepay/processor";
 
 const ORDER_CODE = "DH00000042";
-const COLLECTIONS = ["orders", "users", "settings", "paymentTransactions", "notificationJobs"];
+const COLLECTIONS = ["orders", "users", "settings", "paymentTransactions", "notificationJobs", "adminNotifications"];
 
 let nextSepayId = 1000;
 
@@ -44,6 +44,14 @@ async function seedUser(email: string | null = "an@example.com") {
 
 async function jobIds() {
   return (await getAdminDb().collection("notificationJobs").get()).docs.map((doc) => doc.id).sort();
+}
+
+async function adminNotification(sepayId: string) {
+  return (await getAdminDb().collection("adminNotifications").doc(`payment_${sepayId}`).get()).data();
+}
+
+async function adminNotificationCount() {
+  return (await getAdminDb().collection("adminNotifications").count().get()).data().count;
 }
 
 async function paymentTransaction(id: string) {
@@ -95,6 +103,29 @@ describe("processSepayTransaction on the emulator", () => {
     });
   });
 
+  it("notifies admins in the app about a matched payment", async () => {
+    const payment = transfer({ amount: 100_000 });
+
+    await processSepayTransaction(payment);
+
+    expect(await adminNotification(payment.id)).toMatchObject({
+      type: "payment_received",
+      amount: 100_000,
+      orderCode: ORDER_CODE,
+      orderStatus: ORDER_STATUS.PARTIAL,
+      customer: "an@example.com",
+    });
+  });
+
+  it("notifies admins in the app even when email and Telegram are off", async () => {
+    await updateSiteSettings({ sendUserPaymentEmail: false, sendAdminPaymentMessage: false });
+    const payment = transfer();
+
+    await processSepayTransaction(payment);
+
+    expect(await adminNotification(payment.id)).toMatchObject({ type: "payment_received" });
+  });
+
   it("accumulates a partial payment and its remainder, notifying for each", async () => {
     const first = transfer({ amount: 100_000 });
     const second = transfer({ amount: 99_000 });
@@ -137,6 +168,7 @@ describe("processSepayTransaction on the emulator", () => {
     await processSepayTransaction(payment);
 
     await expect(processSepayTransaction(payment)).resolves.toEqual({ outcome: "duplicate" });
+    expect(await adminNotificationCount()).toBe(1);
     expect(await getOrderByCode(ORDER_CODE)).toMatchObject({ paidAmount: 199_000, status: ORDER_STATUS.PAID });
     expect(await jobIds()).toHaveLength(2);
   });
@@ -171,6 +203,12 @@ describe("processSepayTransaction on the emulator", () => {
     });
     expect(await getOrderByCode(ORDER_CODE)).toMatchObject({ paidAmount: 0, status: ORDER_STATUS.PENDING });
     expect(await jobIds()).toEqual([]);
+    expect(await adminNotification(payment.id)).toMatchObject({
+      type: "payment_unmatched",
+      amount: 199_000,
+      orderCode,
+      orderStatus: null,
+    });
   });
 
   it("ignores an outgoing transfer without recording it", async () => {
@@ -178,6 +216,7 @@ describe("processSepayTransaction on the emulator", () => {
 
     await expect(processSepayTransaction(payment)).resolves.toEqual({ outcome: "ignored" });
     expect(await paymentTransaction(payment.id)).toBeUndefined();
+    expect(await adminNotificationCount()).toBe(0);
     expect(await getOrderByCode(ORDER_CODE)).toMatchObject({ paidAmount: 0 });
   });
 

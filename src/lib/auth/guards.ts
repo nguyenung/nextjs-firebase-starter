@@ -16,6 +16,8 @@ export type CurrentUser = {
   email: string | null;
   name: string | null;
   role: UserRole;
+  /** Admin notifications created before this (epoch ms) are read; null if none was ever read. */
+  notificationsReadAt: number | null;
 };
 
 /**
@@ -33,7 +35,13 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
   const user = await getUserById(userId);
   if (!user) redirect(SIGN_IN_REDIRECT_PATH);
 
-  return { id: userId, email: user.email, name: user.name, role: user.role };
+  return {
+    id: userId,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    notificationsReadAt: user.notificationsReadAt?.toMillis() ?? null,
+  };
 });
 
 /** Like requireUser, but also redirects users without the admin role to the home page. */

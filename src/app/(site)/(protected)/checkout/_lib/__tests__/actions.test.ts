@@ -26,7 +26,7 @@ function form(fields: Record<string, string>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireUser).mockResolvedValue({ id: "user-1", email: "a@example.com", name: "An", role: USER_ROLE.USER });
+  vi.mocked(requireUser).mockResolvedValue({ id: "user-1", email: "a@example.com", name: "An", role: USER_ROLE.USER, notificationsReadAt: null });
   // clearAllMocks keeps unused once-values queued from the previous test
   vi.mocked(generateOrderCode).mockReset().mockReturnValueOnce("DH00000001").mockReturnValueOnce("DH00000002");
   vi.mocked(createOrder).mockResolvedValue("created");
