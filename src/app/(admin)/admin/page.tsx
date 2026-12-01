@@ -24,7 +24,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/a
     countOrdersByStatus(since),
     countOrdersNeedingAttention(),
     sumMatchedPaymentAmount(since),
-    countUnmatchedPaymentTransactions(since),
+    countUnmatchedPaymentTransactions(),
     countUsers(since),
   ]);
 
@@ -62,8 +62,9 @@ export default async function AdminDashboardPage({ searchParams }: PageProps<"/a
         <StatTile
           label="Giao dịch không khớp"
           value={count(unmatched)}
-          hint="Tiền vào chưa gắn được với đơn nào"
+          hint="Tiền vào chưa gắn được với đơn nào, mọi thời điểm"
           needsAttention={unmatched > 0}
+          href="/admin/transactions?status=unmatched"
         />
         <StatTile label={isAllTime ? "Người dùng" : "Người dùng mới"} value={count(users)} />
       </div>

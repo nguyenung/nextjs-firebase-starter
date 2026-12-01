@@ -3,7 +3,7 @@ import "server-only";
 import { Timestamp } from "firebase-admin/firestore";
 
 import { createAdminNotificationInTransaction } from "@/lib/db/admin-notification-repository";
-import { getOrderByCodeInTransaction, updateOrderInTransaction } from "@/lib/db/order-repository";
+import { getOrderByCodeInTransaction } from "@/lib/db/order-repository";
 import {
   createPaymentTransactionInTransaction,
   paymentTransactionExistsInTransaction,
@@ -11,17 +11,14 @@ import {
 import { getSiteSettings } from "@/lib/db/settings-repository";
 import {
   ADMIN_NOTIFICATION_TYPE,
-  NOTIFICATION_CHANNEL,
-  NOTIFICATION_TEMPLATE,
   PAYMENT_TRANSACTION_STATUS,
   type OrderStatus,
   type PaymentTransactionDocument,
 } from "@/lib/db/types";
 import { getUserByIdInTransaction } from "@/lib/db/user-repository";
 import { getAdminDb } from "@/lib/firebase/admin";
-import { enqueueNotification } from "@/lib/notifications/outbox";
-import { applyPayment } from "@/lib/payments/apply-payment";
 import { findOrderCode } from "@/lib/payments/order-code";
+import { recordOrderPaymentInTransaction } from "@/lib/payments/record-order-payment";
 import { SEPAY_TRANSFER_TYPE, type SepayTransaction } from "@/lib/payments/sepay/parse";
 
 export type PaymentOutcome =
@@ -81,44 +78,27 @@ export async function processSepayTransaction(transaction: SepayTransaction): Pr
       return { outcome: "unmatched", orderCode };
     }
 
-    const patch = applyPayment(order, transaction.amount, now);
-    updateOrderInTransaction(tx, orderCode, patch);
+    // Job ids use the SePay id: one notification per incoming payment
+    const status = recordOrderPaymentInTransaction(tx, {
+      sepayId: transaction.id,
+      amount: transaction.amount,
+      orderCode,
+      order,
+      user,
+      settings,
+      now,
+    });
 
     // In-app notice for admins; unlike the email and Telegram jobs, it has no on/off setting
     createAdminNotificationInTransaction(tx, `payment_${transaction.id}`, {
       type: ADMIN_NOTIFICATION_TYPE.PAYMENT_RECEIVED,
       amount: transaction.amount,
       orderCode,
-      orderStatus: patch.status,
+      orderStatus: status,
       customer: user?.email ?? null,
       createdAt: now,
     });
 
-    // Job ids use the SePay id: one notification per incoming payment
-    if (settings.sendUserPaymentEmail && user?.email) {
-      enqueueNotification(tx, {
-        id: `${NOTIFICATION_TEMPLATE.PAYMENT_RECEIVED}_${transaction.id}`,
-        channel: NOTIFICATION_CHANNEL.EMAIL,
-        template: NOTIFICATION_TEMPLATE.PAYMENT_RECEIVED,
-        to: user.email,
-        data: { orderCode, amount: transaction.amount, ...(user.name ? { name: user.name } : {}) },
-      });
-    }
-    if (settings.sendAdminPaymentMessage) {
-      enqueueNotification(tx, {
-        id: `${NOTIFICATION_TEMPLATE.ADMIN_PAYMENT_RECEIVED}_${transaction.id}`,
-        channel: NOTIFICATION_CHANNEL.MESSAGE,
-        template: NOTIFICATION_TEMPLATE.ADMIN_PAYMENT_RECEIVED,
-        to: null,
-        data: {
-          orderCode,
-          amount: transaction.amount,
-          status: patch.status,
-          ...(user?.email ? { customer: user.email } : {}),
-        },
-      });
-    }
-
-    return { outcome: "matched", orderCode, status: patch.status };
+    return { outcome: "matched", orderCode, status };
   });
 }

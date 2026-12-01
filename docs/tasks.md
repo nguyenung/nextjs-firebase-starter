@@ -64,7 +64,7 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 - [x] **8.3 Cài đặt:** đọc và ghi document cài đặt của site.
 - [x] **8.4 User list:** Danh sách user dạng list.
 - [x] **8.5 Đơn cần xử lý và ghi chú:** cờ `needsAttention` (bật khi thiếu hoặc dư tiền), admin đánh dấu đã xử lý kèm ghi chú, ghi chú trên mọi đơn, dashboard và bộ lọc danh sách đơn theo cờ.
-- [ ] **8.7 Thông báo nội bộ cho admin:** quả chuông kèm số chưa đọc, danh sách thông báo gần nhất, toast khi có tiền vào (realtime bằng client SDK, rules chỉ cho admin đọc), bấm chuông để đánh dấu đã đọc tất cả.
+- [x] **8.7 Thông báo nội bộ cho admin:** quả chuông kèm số chưa đọc, danh sách thông báo gần nhất, toast khi có tiền vào (realtime bằng client SDK, rules chỉ cho admin đọc), bấm chuông để đánh dấu đã đọc tất cả.
 - [ ] **8.6 Giao dịch không khớp:** trang liệt kê, gắn giao dịch vào đơn hoặc bỏ qua kèm ghi chú.
 
 ## 9. Cloudflare Worker
