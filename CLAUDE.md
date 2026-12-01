@@ -111,6 +111,9 @@ Read only the ones relevant to the task:
 ### Verification
 - Run `pnpm lint`, `pnpm typecheck`, and `pnpm test` after changes; for changes in `worker/`, run
   `pnpm --filter worker typecheck` and `pnpm --filter worker test` instead.
+- CI (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: lint, typecheck,
+  unit tests, worker typecheck and tests, build, and the emulator tests. Keep it passing; when a
+  check is added or a command changes, update the workflow too.
 - Check behavior and UI on the user's running dev server (`http://localhost:3000`, see
   `.next/dev/lock`) instead of starting another server; use the browser pane for visual checks.
   If it serves stale output (hot reload can miss root layout/metadata changes), ask the user to restart it.

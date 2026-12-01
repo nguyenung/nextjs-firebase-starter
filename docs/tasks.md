@@ -69,7 +69,7 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 
 ## 9. Cloudflare Worker
 
-- [ ] **9.1 Khung worker:** `worker/` là package riêng trong pnpm workspace (thêm `packages` vào `pnpm-workspace.yaml`, exclude khỏi `tsconfig.json` ở root), `wrangler`, cron trigger gọi endpoint cron của web, unit test.
+- [x] **9.1 Khung worker:** `worker/` là package riêng trong pnpm workspace (thêm `packages` vào `pnpm-workspace.yaml`, exclude khỏi `tsconfig.json` ở root), `wrangler`, cron trigger gọi endpoint cron của web, unit test.
 
 ## 10. CI và deploy
 
