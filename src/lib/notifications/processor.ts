@@ -10,7 +10,7 @@ import {
   scheduleNotificationJobRetry,
   type ClaimedNotificationJob,
 } from "@/lib/db/notification-job-repository";
-import { NOTIFICATION_CHANNEL } from "@/lib/db/types";
+import { NOTIFICATION_CHANNEL, type NotificationChannel } from "@/lib/db/types";
 import type { ServerEnv } from "@/lib/env/server";
 import type { EmailProvider } from "@/lib/notifications/email/provider";
 import { createResendEmailProvider } from "@/lib/notifications/email/resend";
@@ -47,15 +47,27 @@ export type ProcessSummary = {
 
 type Outcome = Exclude<keyof ProcessSummary, "claimed">;
 
-/** Builds providers from env: a channel gets a provider only when its delivery is enabled. */
+/** Per channel, whether this environment only renders jobs (dry-run) instead of sending them. */
+export type DryRunChannels = Record<NotificationChannel, boolean>;
+
+/** A channel sends for real only when its delivery is enabled in env and its credentials are set. */
+export function getDryRunChannels(env: ServerEnv): DryRunChannels {
+  return {
+    [NOTIFICATION_CHANNEL.EMAIL]: !(env.EMAIL_DELIVERY_ENABLED && env.RESEND_API_KEY && env.EMAIL_FROM),
+    [NOTIFICATION_CHANNEL.MESSAGE]: !(env.TELEGRAM_DELIVERY_ENABLED && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
+  };
+}
+
+/** Builds providers from env: a channel gets a provider only when it is not in dry-run mode. */
 export function createNotificationProviders(env: ServerEnv): NotificationProviders {
+  const dryRun = getDryRunChannels(env);
   return {
     email:
-      env.EMAIL_DELIVERY_ENABLED && env.RESEND_API_KEY && env.EMAIL_FROM
+      !dryRun.email && env.RESEND_API_KEY && env.EMAIL_FROM
         ? createResendEmailProvider({ apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM })
         : null,
     message:
-      env.TELEGRAM_DELIVERY_ENABLED && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID
+      !dryRun.message && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID
         ? createTelegramMessageProvider({ botToken: env.TELEGRAM_BOT_TOKEN, chatId: env.TELEGRAM_CHAT_ID })
         : null,
   };

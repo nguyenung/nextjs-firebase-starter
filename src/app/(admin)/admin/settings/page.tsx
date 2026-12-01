@@ -1,5 +1,7 @@
 import { requireAdmin } from "@/lib/auth/guards";
 import { getSiteSettings } from "@/lib/db/settings-repository";
+import { getServerEnv } from "@/lib/env/server";
+import { getDryRunChannels } from "@/lib/notifications/processor";
 
 import { SettingsForm } from "./_components/SettingsForm";
 
@@ -13,7 +15,7 @@ export default async function AdminSettingsPage() {
   return (
     <section className="w-full px-6 py-8">
       <h1 className="text-2xl font-semibold">Cài đặt</h1>
-      <SettingsForm {...settings} />
+      <SettingsForm {...settings} dryRun={getDryRunChannels(getServerEnv())} />
     </section>
   );
 }

@@ -11,7 +11,7 @@ import {
 } from "@/lib/db/notification-job-repository";
 import { NOTIFICATION_CHANNEL, NOTIFICATION_JOB_STATUS, NOTIFICATION_TEMPLATE } from "@/lib/db/types";
 import type { ServerEnv } from "@/lib/env/server";
-import { createNotificationProviders, processNotificationJobs } from "@/lib/notifications/processor";
+import { createNotificationProviders, getDryRunChannels, processNotificationJobs } from "@/lib/notifications/processor";
 
 vi.mock("@/lib/db/notification-job-repository", () => ({
   claimDueNotificationJobs: vi.fn(),
@@ -195,5 +195,33 @@ describe("createNotificationProviders", () => {
 
     expect(providers.email).not.toBeNull();
     expect(providers.message).not.toBeNull();
+  });
+});
+
+describe("getDryRunChannels", () => {
+  const base = { FIREBASE_PROJECT_ID: "p", EMAIL_DELIVERY_ENABLED: false, TELEGRAM_DELIVERY_ENABLED: false } as ServerEnv;
+
+  it("puts channels whose delivery is off in dry-run mode", () => {
+    expect(getDryRunChannels(base)).toEqual({ email: true, message: true });
+  });
+
+  it("sends for real on enabled channels with credentials", () => {
+    expect(
+      getDryRunChannels({
+        ...base,
+        EMAIL_DELIVERY_ENABLED: true,
+        RESEND_API_KEY: "re_x",
+        EMAIL_FROM: "a@b.c",
+        TELEGRAM_DELIVERY_ENABLED: true,
+        TELEGRAM_BOT_TOKEN: "1:a",
+        TELEGRAM_CHAT_ID: "-1",
+      }),
+    ).toEqual({ email: false, message: false });
+  });
+
+  it("treats each channel on its own", () => {
+    expect(
+      getDryRunChannels({ ...base, TELEGRAM_DELIVERY_ENABLED: true, TELEGRAM_BOT_TOKEN: "1:a", TELEGRAM_CHAT_ID: "-1" }),
+    ).toEqual({ email: true, message: false });
   });
 });
