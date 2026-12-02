@@ -1,7 +1,14 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { getProduct, isValidProductCode, listActiveProducts } from "@/lib/db/product-repository";
+import {
+  createProduct,
+  getProduct,
+  isValidProductCode,
+  listActiveProducts,
+  listProducts,
+  updateProduct,
+} from "@/lib/db/product-repository";
 import type { ProductDocument } from "@/lib/db/types";
 import { getServerEnv } from "@/lib/env/server";
 import { getAdminDb } from "@/lib/firebase/admin";
@@ -77,5 +84,46 @@ describe("product repository on the emulator", () => {
     await addProduct("hidden", { active: false });
 
     await expect(listActiveProducts()).resolves.toEqual([]);
+  });
+
+  it("lists every product, hidden ones included, by sortOrder", async () => {
+    await addProduct("pro", { sortOrder: 20 });
+    await addProduct("hidden", { sortOrder: 5, active: false });
+    await addProduct("basic", { sortOrder: 10 });
+
+    const listed = await listProducts();
+
+    expect(listed.map((product) => product.code)).toEqual(["hidden", "basic", "pro"]);
+  });
+
+  it("creates a product with server timestamps and never overwrites one", async () => {
+    const fields = { name: "Gói mới", description: "", price: 150_000, active: true, sortOrder: 30 };
+
+    await expect(createProduct("goi-moi", fields)).resolves.toBe("created");
+    await expect(createProduct("goi-moi", { ...fields, name: "Khác" })).resolves.toBe("already_exists");
+
+    const product = await getProduct("goi-moi");
+    expect(product).toMatchObject({ code: "goi-moi", ...fields });
+    expect(product?.createdAt).toBeInstanceOf(Timestamp);
+    expect(product?.updatedAt).toBeInstanceOf(Timestamp);
+  });
+
+  it("updates only the given fields and keeps createdAt", async () => {
+    const createdAt = Timestamp.fromMillis(1_700_000_000_000);
+    await addProduct("basic", { name: "Cũ", price: 199_000, createdAt, updatedAt: createdAt });
+
+    await expect(updateProduct("basic", { price: 249_000, active: false })).resolves.toBe("updated");
+
+    const product = await getProduct("basic");
+    expect(product).toMatchObject({ name: "Cũ", price: 249_000, active: false });
+    expect(product?.createdAt.isEqual(createdAt)).toBe(true);
+    expect(product?.updatedAt.toMillis()).toBeGreaterThan(createdAt.toMillis());
+  });
+
+  it("does not create a product when updating a missing or invalid code", async () => {
+    await expect(updateProduct("missing", { active: false })).resolves.toBe("not_found");
+    await expect(updateProduct("a/b", { active: false })).resolves.toBe("not_found");
+
+    await expect(listProducts()).resolves.toEqual([]);
   });
 });

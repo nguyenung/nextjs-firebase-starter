@@ -1,0 +1,203 @@
+import { refresh, updateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  createProductAction,
+  setProductActiveAction,
+  updateProductAction,
+} from "@/app/(admin)/admin/products/_lib/actions";
+import { requireAdmin } from "@/lib/auth/guards";
+import { createProduct, updateProduct } from "@/lib/db/product-repository";
+import { USER_ROLE } from "@/lib/db/types";
+
+class RedirectError extends Error {}
+
+vi.mock("next/cache", () => ({ refresh: vi.fn(), updateTag: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn((path: string) => {
+    throw new RedirectError(path);
+  }),
+}));
+vi.mock("@/lib/auth/guards", () => ({ requireAdmin: vi.fn() }));
+// The real module is a "use cache" function; the actions only need its tag
+vi.mock("@/lib/products", () => ({ PRODUCTS_CACHE_TAG: "products" }));
+vi.mock("@/lib/db/product-repository", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/product-repository")>();
+  return { isValidProductCode: actual.isValidProductCode, createProduct: vi.fn(), updateProduct: vi.fn() };
+});
+
+const IDLE = { status: "idle" } as const;
+
+const VALID = {
+  code: "goi-moi",
+  name: "  Gói mới  ",
+  description: "Mô tả",
+  price: "199.000",
+  sortOrder: "30",
+  active: "on",
+};
+
+function form(fields: Record<string, string>) {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(fields)) data.set(key, value);
+  return data;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(requireAdmin).mockResolvedValue({ id: "admin-1", email: null, name: null, role: USER_ROLE.ADMIN, notificationsReadAt: null });
+  vi.mocked(createProduct).mockResolvedValue("created");
+  vi.mocked(updateProduct).mockResolvedValue("updated");
+});
+
+describe("createProductAction", () => {
+  it("creates the product, expires the home page cache and opens the list", async () => {
+    await expect(createProductAction(IDLE, form(VALID))).rejects.toThrow(RedirectError);
+
+    expect(createProduct).toHaveBeenCalledWith("goi-moi", {
+      name: "Gói mới",
+      description: "Mô tả",
+      price: 199_000,
+      sortOrder: 30,
+      active: true,
+    });
+    expect(updateTag).toHaveBeenCalledWith("products");
+    expect(redirect).toHaveBeenCalledWith("/admin/products");
+  });
+
+  it("treats an unchecked box as hidden and accepts other price separators", async () => {
+    const rest: Record<string, string> = { ...VALID };
+    delete rest.active;
+    await expect(createProductAction(IDLE, form({ ...rest, price: "1,500 000" }))).rejects.toThrow(RedirectError);
+
+    expect(createProduct).toHaveBeenCalledWith("goi-moi", expect.objectContaining({ price: 1_500_000, active: false }));
+  });
+
+  it.each([
+    ["an uppercase code", { code: "Goi-Moi" }, /Code chỉ gồm/],
+    ["a code with a slash", { code: "a/b" }, /Code chỉ gồm/],
+    ["the reserved code new", { code: "new" }, /dành riêng/],
+    ["an empty name", { name: "   " }, /Nhập tên gói/],
+    ["a price below the minimum", { price: "9.999" }, /Giá phải từ/],
+    ["a negative price", { price: "-10000" }, /số nguyên/],
+    ["a decimal price", { price: "10000.5" }, /số nguyên/],
+    ["a decimal price with a comma", { price: "10.000,5" }, /số nguyên/],
+    ["misplaced separators", { price: "19.90.00" }, /số nguyên/],
+    ["a non-numeric price", { price: "abc" }, /số nguyên/],
+    ["a negative sort order", { sortOrder: "-1" }, /Thứ tự/],
+  ])("rejects %s and keeps the input", async (_, override, message) => {
+    const fields = { ...VALID, ...override };
+
+    const state = await createProductAction(IDLE, form(fields));
+
+    expect(state).toMatchObject({ status: "error", message: expect.stringMatching(message) });
+    expect(state).toMatchObject({ values: { code: fields.code, name: fields.name, price: fields.price, active: true } });
+    expect(createProduct).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it("reports a taken code without expiring the cache", async () => {
+    vi.mocked(createProduct).mockResolvedValue("already_exists");
+
+    await expect(createProductAction(IDLE, form(VALID))).resolves.toMatchObject({
+      status: "error",
+      message: expect.stringContaining("goi-moi"),
+    });
+    expect(updateTag).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed write", async () => {
+    vi.mocked(createProduct).mockRejectedValue(new Error("boom"));
+
+    await expect(createProductAction(IDLE, form(VALID))).resolves.toMatchObject({ status: "error" });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("checks for an admin before anything else", async () => {
+    vi.mocked(requireAdmin).mockRejectedValue(new RedirectError("/"));
+
+    await expect(createProductAction(IDLE, form(VALID))).rejects.toThrow(RedirectError);
+    expect(createProduct).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateProductAction", () => {
+  it("saves the editable fields of the product named by the form and expires the cache", async () => {
+    await expect(updateProductAction(IDLE, form({ ...VALID, code: "basic" }))).resolves.toMatchObject({
+      status: "saved",
+    });
+
+    // The code only identifies the product: it is never part of the written fields
+    expect(updateProduct).toHaveBeenCalledWith("basic", {
+      name: "Gói mới",
+      description: "Mô tả",
+      price: 199_000,
+      sortOrder: 30,
+      active: true,
+    });
+    expect(updateTag).toHaveBeenCalledWith("products");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("reports a missing product", async () => {
+    vi.mocked(updateProduct).mockResolvedValue("not_found");
+
+    await expect(updateProductAction(IDLE, form({ ...VALID, code: "gone" }))).resolves.toMatchObject({
+      status: "error",
+      message: "Không tìm thấy gói.",
+    });
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid fields without saving", async () => {
+    await expect(updateProductAction(IDLE, form({ ...VALID, price: "5000" }))).resolves.toMatchObject({
+      status: "error",
+    });
+    expect(updateProduct).not.toHaveBeenCalled();
+  });
+
+  it("checks for an admin before anything else", async () => {
+    vi.mocked(requireAdmin).mockRejectedValue(new RedirectError("/"));
+
+    await expect(updateProductAction(IDLE, form(VALID))).rejects.toThrow(RedirectError);
+    expect(updateProduct).not.toHaveBeenCalled();
+  });
+});
+
+describe("setProductActiveAction", () => {
+  it.each([
+    ["false", false],
+    ["true", true],
+  ])("sets active to %s and expires the cache", async (value, active) => {
+    await setProductActiveAction(form({ code: "basic", active: value }));
+
+    expect(updateProduct).toHaveBeenCalledWith("basic", { active });
+    expect(updateTag).toHaveBeenCalledWith("products");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an invalid code", { code: "a/b", active: "false" }],
+    ["an unexpected value", { code: "basic", active: "yes" }],
+  ])("rejects %s without writing", async (_, fields) => {
+    await expect(setProductActiveAction(form(fields))).rejects.toThrow();
+    expect(updateProduct).not.toHaveBeenCalled();
+  });
+
+  it("fails for a missing product", async () => {
+    vi.mocked(updateProduct).mockResolvedValue("not_found");
+
+    await expect(setProductActiveAction(form({ code: "gone", active: "false" }))).rejects.toThrow(/not found/);
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it("checks for an admin before anything else", async () => {
+    vi.mocked(requireAdmin).mockRejectedValue(new RedirectError("/"));
+
+    await expect(setProductActiveAction(form({ code: "basic", active: "false" }))).rejects.toThrow(RedirectError);
+    expect(updateProduct).not.toHaveBeenCalled();
+  });
+});
