@@ -120,7 +120,17 @@ Lượt dùng: `promoCodes/{CODE}/redemptions/{orderCode}` lưu `userId`, `disco
 Webhook vẫn so với `amount`, nên phần thanh toán không phải sửa. Trang thanh toán, chi tiết đơn của user và admin
 hiện các dòng giảm giá.
 
-**Admin:** `/admin/promo-codes`: tạo, sửa, tắt mã; xem số lượt đã dùng và đơn nào đã dùng.
+**Admin (8.10b):** `/admin/promo-codes`: tạo, sửa, tắt mã; xem số lượt đã dùng và đơn nào đã dùng.
+
+**Triển khai (8.10a):** hàm thuần `evaluatePromoCode` trong `src/lib/pricing.ts` quyết định mã có áp dụng không;
+`src/lib/checkout/place-order.ts` dùng nó cho cả xem trước (`quoteOrder`, không giữ lượt) và tạo đơn (`placeOrder`,
+trong transaction). Mọi đơn, có mã hay không, đều tạo qua `placeOrder`. Chưa giới hạn số lần thử mã (chống dò mã):
+để làm sau.
+Mã đã áp dụng được giữ trên URL (`/checkout?product=…&promo=CODE`): F5 hay link chia sẻ đều áp lại mã, server luôn
+kiểm tra lại. Thông báo lỗi không nêu mức thanh toán tối thiểu nội bộ, nhưng nêu giá trị đơn tối thiểu của mã.
+
+**Đơn trả dư (cùng đợt 8.10a):** khách hay làm tròn số tiền chuyển. Dư tới `OVERPAYMENT_TOLERANCE` (2.000đ) thì đơn vẫn
+là `overpaid` nhưng không bật cờ cần xử lý; danh sách đơn của admin hiện số tiền dư chính xác.
 
 ## 5. Ảnh và module media (8.11a, 8.11b)
 

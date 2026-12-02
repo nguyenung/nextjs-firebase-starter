@@ -34,7 +34,7 @@ beforeEach(async () => {
   const db = getAdminDb();
   await Promise.all([db.recursiveDelete(db.collection("orders")), db.recursiveDelete(db.collection("notificationJobs"))]);
 
-  await createOrder({ orderCode: ORDER_CODE, userId: "user-1", productCode: "basic", productName: "Gói cơ bản", listPrice: 199000, productDiscount: 0, amount: 199000 });
+  await createOrder({ orderCode: ORDER_CODE, userId: "user-1", productCode: "basic", productName: "Gói cơ bản", listPrice: 199000, productDiscount: 0, promoCode: null, promoDiscount: 0, amount: 199000 });
 });
 
 describe("outbox on the emulator", () => {

@@ -102,11 +102,12 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
                     <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">{formatVnd(order.paidAmount)}</td>
                     <td className="px-4 py-2">
                       <span className="flex items-center gap-1.5">
-                        <OrderStatusBadge status={order.status} />
+                        <OrderStatusBadge status={order.status} overpaidBy={order.paidAmount - order.amount} />
                         {order.needsAttention && (
                           <TriangleAlert className="size-4 text-amber-600" aria-label="Cần xử lý" />
                         )}
                       </span>
+
                     </td>
                     <td className="px-4 py-2 whitespace-nowrap">{formatDateTime(order.createdAt.toDate())}</td>
                   </tr>

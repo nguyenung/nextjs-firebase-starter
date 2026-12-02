@@ -6,10 +6,16 @@ import type { OrderPaymentPatch } from "@/lib/db/order-repository";
 import { ORDER_STATUS, type OrderDocument, type OrderStatus } from "@/lib/db/types";
 
 /**
+ * Overpayments up to this many VND do not need an admin: customers often round a transfer up
+ * (189.551đ → 190.000đ). The order is still OVERPAID, so the extra money stays visible.
+ */
+export const OVERPAYMENT_TOLERANCE = 2_000;
+
+/**
  * Adds a received amount to an order. Payments accumulate, so a partial payment followed by the
  * rest makes the order paid. `paidAt` is set the first time the total covers the order and kept after.
- * A short or overpaid result needs an admin, even if one handled the order before: the new money
- * is a new event. An exact payment needs nothing.
+ * A short result, or one overpaid by more than OVERPAYMENT_TOLERANCE, needs an admin, even if one
+ * handled the order before: the new money is a new event. An exact (or slightly over) payment needs nothing.
  */
 export function applyPayment(
   order: Pick<OrderDocument, "amount" | "paidAmount" | "paidAt">,
@@ -24,7 +30,9 @@ export function applyPayment(
     paidAmount,
     status,
     paidAt: order.paidAt ?? (isCovered ? now : null),
-    needsAttention: status !== ORDER_STATUS.PAID,
+    needsAttention:
+      status === ORDER_STATUS.PARTIAL ||
+      (status === ORDER_STATUS.OVERPAID && paidAmount - order.amount > OVERPAYMENT_TOLERANCE),
   };
 }
 

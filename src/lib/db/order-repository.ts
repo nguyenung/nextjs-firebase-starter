@@ -13,6 +13,8 @@ export type NewOrder = Pick<OrderDocument, "orderCode" | "userId" | "productCode
   productName: string;
   listPrice: number;
   productDiscount: number;
+  promoCode: string | null;
+  promoDiscount: number;
 };
 
 /** Fields a payment may change; `updatedAt` is always set by the repository. */
@@ -27,7 +29,25 @@ function orderRef(orderCode: string) {
  * already taken it returns "already_exists" so the caller can retry with a new code.
  */
 export async function createOrder(order: NewOrder): Promise<"created" | "already_exists"> {
-  const data: WithFieldValue<OrderDocument> = {
+  try {
+    await orderRef(order.orderCode).create(newOrderData(order));
+    return "created";
+  } catch (error) {
+    if (isAlreadyExistsError(error)) return "already_exists";
+    throw error;
+  }
+}
+
+/**
+ * Creates `orders/{orderCode}` inside a transaction. `create` fails the commit if the code is
+ * taken, so read it with getOrderByCodeInTransaction first and pick another code when it exists.
+ */
+export function createOrderInTransaction(tx: Transaction, order: NewOrder): void {
+  tx.create(orderRef(order.orderCode), newOrderData(order));
+}
+
+function newOrderData(order: NewOrder): WithFieldValue<OrderDocument> {
+  return {
     ...order,
     paidAmount: 0,
     status: ORDER_STATUS.PENDING,
@@ -36,14 +56,6 @@ export async function createOrder(order: NewOrder): Promise<"created" | "already
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   };
-
-  try {
-    await orderRef(order.orderCode).create(data);
-    return "created";
-  } catch (error) {
-    if (isAlreadyExistsError(error)) return "already_exists";
-    throw error;
-  }
 }
 
 export async function getOrderByCode(orderCode: string): Promise<OrderDocument | null> {

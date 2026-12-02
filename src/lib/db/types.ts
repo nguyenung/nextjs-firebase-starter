@@ -49,7 +49,11 @@ export type OrderDocument = {
   listPrice?: number;
   /** VND taken off by the product's own discount; 0 when none applied. Missing like `listPrice`. */
   productDiscount?: number;
-  /** What the customer must pay: `listPrice - productDiscount`. Payments are matched against this. */
+  /** Promo code applied when the order was created; null for none. Missing on older orders. */
+  promoCode?: string | null;
+  /** VND taken off by `promoCode`, after the product discount; 0 without a code. Missing like `promoCode`. */
+  promoDiscount?: number;
+  /** What the customer must pay: `listPrice - productDiscount - promoDiscount`. Payments are matched against this. */
   amount: number;
   paidAmount: number;
   status: OrderStatus;
@@ -104,6 +108,44 @@ export type ProductDocument = {
   discount?: ProductDiscount | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+};
+
+/** Promo codes are document ids, stored uppercase; customers may type them in any case. */
+export const PROMO_CODE_PATTERN = /^[A-Z0-9_-]{3,32}$/;
+
+/**
+ * `promoCodes/{CODE}`: a code a customer types at checkout. Applied after the product's own
+ * discount; at most one per order. Validated and redeemed in the transaction that creates the order.
+ */
+export type PromoCodeDocument = {
+  type: DiscountType;
+  /** Whole percentage 1–99 for PERCENT, VND for FIXED. */
+  value: number;
+  /** Cap on the VND taken off by a percentage; null for no cap. */
+  maxDiscount: number | null;
+  /** Price after the product discount must be at least this; null for no minimum. */
+  minOrderAmount: number | null;
+  /** Products it applies to; null for all. */
+  productCodes: string[] | null;
+  startsAt: Timestamp | null;
+  endsAt: Timestamp | null;
+  /** Total redemptions allowed; null for unlimited. */
+  maxRedemptions: number | null;
+  /** Redemptions allowed per user; null for unlimited. */
+  perUserLimit: number | null;
+  /** Orders created with the code so far; counted when the order is created, paid or not. */
+  redemptionCount: number;
+  active: boolean;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
+/** `promoCodes/{CODE}/redemptions/{orderCode}`: one use of a code, written with the order. */
+export type PromoRedemptionDocument = {
+  userId: string;
+  /** VND the code took off that order. */
+  discount: number;
+  createdAt: Timestamp;
 };
 
 export const ADMIN_NOTIFICATION_TYPE = {

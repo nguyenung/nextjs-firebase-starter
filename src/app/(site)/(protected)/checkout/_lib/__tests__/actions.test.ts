@@ -1,13 +1,14 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { redirect } from "next/navigation";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createCheckoutOrder } from "@/app/(site)/(protected)/checkout/_lib/actions";
+import { createCheckoutOrder, previewPromoCode } from "@/app/(site)/(protected)/checkout/_lib/actions";
 import { requireUser } from "@/lib/auth/guards";
-import { createOrder } from "@/lib/db/order-repository";
+import { placeOrder, quoteOrder, type OrderPrice } from "@/lib/checkout/place-order";
 import { getProduct, type Product } from "@/lib/db/product-repository";
-import { DISCOUNT_TYPE, USER_ROLE } from "@/lib/db/types";
-import { generateOrderCode } from "@/lib/payments/order-code";
+import { USER_ROLE } from "@/lib/db/types";
+import { formatVnd } from "@/lib/format";
+import { PROMO_REJECTION } from "@/lib/pricing";
 
 class RedirectError extends Error {}
 
@@ -17,16 +18,16 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("@/lib/auth/guards", () => ({ requireUser: vi.fn() }));
-vi.mock("@/lib/db/order-repository", () => ({ createOrder: vi.fn() }));
 vi.mock("@/lib/db/product-repository", () => ({ getProduct: vi.fn() }));
-vi.mock("@/lib/payments/order-code", () => ({ generateOrderCode: vi.fn() }));
+vi.mock("@/lib/checkout/place-order", () => ({ placeOrder: vi.fn(), quoteOrder: vi.fn() }));
 
+const IDLE = { status: "idle" } as const;
 const now = Timestamp.now();
 const PRODUCTS: Record<string, Product> = {
   basic: { code: "basic", name: "Gói cơ bản", description: "", price: 199_000, active: true, sortOrder: 10, createdAt: now, updatedAt: now },
-  pro: { code: "pro", name: "Gói nâng cao", description: "", price: 499_000, active: true, sortOrder: 20, createdAt: now, updatedAt: now },
   old: { code: "old", name: "Gói cũ", description: "", price: 99_000, active: false, sortOrder: 30, createdAt: now, updatedAt: now },
 };
+const PRICE: OrderPrice = { listPrice: 199_000, productDiscount: 0, promoCode: "WELCOME10", promoDiscount: 19_900, amount: 179_100 };
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -34,92 +35,46 @@ function form(fields: Record<string, string>) {
   return data;
 }
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
   vi.clearAllMocks();
   vi.mocked(requireUser).mockResolvedValue({ id: "user-1", email: "a@example.com", name: "An", role: USER_ROLE.USER, notificationsReadAt: null });
-  // clearAllMocks keeps unused once-values queued from the previous test
-  vi.mocked(generateOrderCode).mockReset().mockReturnValueOnce("DH00000001").mockReturnValueOnce("DH00000002");
-  vi.mocked(createOrder).mockResolvedValue("created");
   vi.mocked(getProduct).mockImplementation(async (code) => PRODUCTS[code] ?? null);
+  vi.mocked(placeOrder).mockResolvedValue({ outcome: "created", orderCode: "DH00000001", price: PRICE });
+  vi.mocked(quoteOrder).mockResolvedValue({ ok: true, price: PRICE });
 });
 
 describe("createCheckoutOrder", () => {
-  it("creates a pending order priced from the stored product and opens its payment page", async () => {
-    // The form's extra fields are ignored: user and amount never come from the client
+  it("places the order for the session user with the normalized code and opens its payment page", async () => {
+    // Extra fields are ignored: user and amount never come from the client
     await expect(
-      createCheckoutOrder(form({ productCode: "basic", userId: "someone-else", amount: "1" })),
+      createCheckoutOrder(IDLE, form({ productCode: "basic", promoCode: " welcome10 ", userId: "someone-else", amount: "1" })),
     ).rejects.toThrow(RedirectError);
 
-    expect(createOrder).toHaveBeenCalledWith({
-      orderCode: "DH00000001",
+    expect(placeOrder).toHaveBeenCalledWith({
       userId: "user-1",
-      productCode: "basic",
-      productName: "Gói cơ bản",
-      listPrice: 199_000,
-      productDiscount: 0,
-      amount: 199_000,
+      product: PRODUCTS.basic,
+      promoCode: "WELCOME10",
+      now: expect.any(Date),
     });
     expect(redirect).toHaveBeenCalledWith("/payment/DH00000001");
   });
 
-  it("charges the discounted price in effect now and records how it was made up", async () => {
-    vi.setSystemTime(new Date("2026-12-10T00:00:00Z"));
-    vi.mocked(getProduct).mockResolvedValue({
-      ...PRODUCTS.pro,
-      discount: {
-        type: DISCOUNT_TYPE.PERCENT,
-        value: 20,
-        startsAt: Timestamp.fromDate(new Date("2026-12-01T00:00:00Z")),
-        endsAt: Timestamp.fromDate(new Date("2026-12-31T00:00:00Z")),
-      },
+  it("places an order without a code when none is given", async () => {
+    await expect(createCheckoutOrder(IDLE, form({ productCode: "basic" }))).rejects.toThrow(RedirectError);
+
+    expect(placeOrder).toHaveBeenCalledWith(expect.objectContaining({ promoCode: null }));
+  });
+
+  it("reports a code that no longer applies instead of placing the order", async () => {
+    vi.mocked(placeOrder).mockResolvedValue({
+      outcome: "promo_rejected",
+      refusal: { ok: false, reason: PROMO_REJECTION.EXHAUSTED },
     });
 
-    await expect(createCheckoutOrder(form({ productCode: "pro" }))).rejects.toThrow(RedirectError);
-
-    expect(createOrder).toHaveBeenCalledWith(
-      expect.objectContaining({ productCode: "pro", listPrice: 499_000, productDiscount: 99_800, amount: 399_200 }),
-    );
-  });
-
-  it("charges the list price once the discount has ended", async () => {
-    vi.setSystemTime(new Date("2026-12-31T00:00:00Z"));
-    vi.mocked(getProduct).mockResolvedValue({
-      ...PRODUCTS.pro,
-      discount: {
-        type: DISCOUNT_TYPE.FIXED,
-        value: 100_000,
-        startsAt: null,
-        endsAt: Timestamp.fromDate(new Date("2026-12-31T00:00:00Z")),
-      },
+    await expect(createCheckoutOrder(IDLE, form({ productCode: "basic", promoCode: "LIMITED2" }))).resolves.toEqual({
+      status: "error",
+      message: "Mã khuyến mãi đã hết lượt sử dụng.",
     });
-
-    await expect(createCheckoutOrder(form({ productCode: "pro" }))).rejects.toThrow(RedirectError);
-
-    expect(createOrder).toHaveBeenCalledWith(
-      expect.objectContaining({ listPrice: 499_000, productDiscount: 0, amount: 499_000 }),
-    );
-  });
-
-  it("retries with a new code when the code is taken", async () => {
-    vi.mocked(createOrder).mockResolvedValueOnce("already_exists");
-
-    await expect(createCheckoutOrder(form({ productCode: "pro" }))).rejects.toThrow(RedirectError);
-
-    expect(createOrder).toHaveBeenCalledTimes(2);
-    expect(redirect).toHaveBeenCalledWith("/payment/DH00000002");
-  });
-
-  it("gives up after 5 taken codes", async () => {
-    vi.mocked(generateOrderCode).mockReturnValue("DH00000003");
-    vi.mocked(createOrder).mockResolvedValue("already_exists");
-
-    await expect(createCheckoutOrder(form({ productCode: "basic" }))).rejects.toThrow(/free order code/);
-    expect(createOrder).toHaveBeenCalledTimes(5);
     expect(redirect).not.toHaveBeenCalled();
   });
 
@@ -127,15 +82,76 @@ describe("createCheckoutOrder", () => {
     ["an unknown product", form({ productCode: "free" })],
     ["a hidden product", form({ productCode: "old" })],
     ["no product", form({})],
-  ])("rejects %s without creating an order", async (_, data) => {
-    await expect(createCheckoutOrder(data)).rejects.toThrow("Unknown product");
-    expect(createOrder).not.toHaveBeenCalled();
+  ])("rejects %s without placing an order", async (_, data) => {
+    await expect(createCheckoutOrder(IDLE, data)).resolves.toEqual({ status: "error", message: "Gói này hiện không bán." });
+    expect(placeOrder).not.toHaveBeenCalled();
   });
 
   it("checks the session before anything else", async () => {
     vi.mocked(requireUser).mockRejectedValue(new RedirectError("/"));
 
-    await expect(createCheckoutOrder(form({ productCode: "basic" }))).rejects.toThrow(RedirectError);
-    expect(createOrder).not.toHaveBeenCalled();
+    await expect(createCheckoutOrder(IDLE, form({ productCode: "basic" }))).rejects.toThrow(RedirectError);
+    expect(placeOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe("previewPromoCode", () => {
+  it("quotes the order with the normalized code", async () => {
+    await expect(previewPromoCode(IDLE, form({ productCode: "basic", promoCode: "welcome10" }))).resolves.toEqual({
+      status: "applied",
+      code: "WELCOME10",
+      price: PRICE,
+    });
+    expect(quoteOrder).toHaveBeenCalledWith({
+      userId: "user-1",
+      product: PRODUCTS.basic,
+      promoCode: "WELCOME10",
+      now: expect.any(Date),
+    });
+  });
+
+  it("clears the code when the box is empty", async () => {
+    await expect(previewPromoCode(IDLE, form({ productCode: "basic", promoCode: "  " }))).resolves.toEqual(IDLE);
+    expect(quoteOrder).not.toHaveBeenCalled();
+  });
+
+  it("explains why a code does not apply and keeps what was typed", async () => {
+    vi.mocked(quoteOrder).mockResolvedValue({ ok: false, reason: PROMO_REJECTION.PRODUCT });
+
+    await expect(previewPromoCode(IDLE, form({ productCode: "basic", promoCode: "proonly" }))).resolves.toEqual({
+      status: "error",
+      message: "Mã khuyến mãi không áp dụng cho gói này.",
+      code: "PROONLY",
+    });
+  });
+
+  it("names the code's minimum order value", async () => {
+    vi.mocked(quoteOrder).mockResolvedValue({ ok: false, reason: PROMO_REJECTION.MIN_ORDER, minOrderAmount: 200_000 });
+
+    await expect(previewPromoCode(IDLE, form({ productCode: "basic", promoCode: "SAVE50K" }))).resolves.toMatchObject({
+      message: `Đơn hàng chưa đạt giá trị tối thiểu (${formatVnd(200_000)}) để dùng mã này.`,
+    });
+  });
+
+  it("does not reveal the internal minimum amount", async () => {
+    vi.mocked(quoteOrder).mockResolvedValue({ ok: false, reason: PROMO_REJECTION.BELOW_MINIMUM });
+
+    await expect(previewPromoCode(IDLE, form({ productCode: "basic", promoCode: "TOOMUCH" }))).resolves.toMatchObject({
+      message: "Mã khuyến mãi không áp dụng được cho đơn này.",
+    });
+  });
+
+  it("does not quote a hidden product", async () => {
+    await expect(previewPromoCode(IDLE, form({ productCode: "old", promoCode: "WELCOME10" }))).resolves.toMatchObject({
+      status: "error",
+    });
+    expect(quoteOrder).not.toHaveBeenCalled();
+  });
+
+  it("checks the session before anything else", async () => {
+    vi.mocked(requireUser).mockRejectedValue(new RedirectError("/"));
+
+    await expect(previewPromoCode(IDLE, form({ productCode: "basic", promoCode: "X" }))).rejects.toThrow(RedirectError);
+    expect(quoteOrder).not.toHaveBeenCalled();
   });
 });

@@ -18,7 +18,7 @@ const db = { collection: vi.fn(() => collection) };
 const tx = { get: vi.fn(), update: vi.fn() };
 const transaction = tx as unknown as Transaction;
 
-const newOrder = { orderCode: "DH123456", userId: "user-1", productCode: "basic", productName: "Gói cơ bản", listPrice: 199000, productDiscount: 0, amount: 199000 };
+const newOrder = { orderCode: "DH123456", userId: "user-1", productCode: "basic", productName: "Gói cơ bản", listPrice: 199000, productDiscount: 0, promoCode: null, promoDiscount: 0, amount: 199000 };
 
 beforeEach(() => {
   vi.clearAllMocks();

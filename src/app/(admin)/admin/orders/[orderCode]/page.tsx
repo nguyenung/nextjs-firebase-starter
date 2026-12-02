@@ -20,6 +20,7 @@ import {
 } from "@/lib/db/types";
 import { getUserById } from "@/lib/db/user-repository";
 import { formatDateTime, formatVnd } from "@/lib/format";
+import { OVERPAYMENT_TOLERANCE } from "@/lib/payments/apply-payment";
 
 import { NoteForm } from "./_components/NoteForm";
 import { addNote, markHandled } from "./_lib/actions";
@@ -96,10 +97,15 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <Card title="Thanh toán">
-          {order.listPrice !== undefined && order.productDiscount ? (
+          {order.listPrice !== undefined && (order.productDiscount || order.promoDiscount) ? (
             <>
               <Row label="Giá gốc" value={formatVnd(order.listPrice)} />
-              <Row label="Giảm giá theo gói" value={`−${formatVnd(order.productDiscount)}`} />
+              {order.productDiscount ? (
+                <Row label="Giảm giá theo gói" value={`−${formatVnd(order.productDiscount)}`} />
+              ) : null}
+              {order.promoCode && order.promoDiscount ? (
+                <Row label={`Mã ${order.promoCode}`} value={`−${formatVnd(order.promoDiscount)}`} />
+              ) : null}
               <Row label="Phải trả" value={formatVnd(order.amount)} />
             </>
           ) : (
@@ -107,7 +113,12 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
           )}
           <Row label="Đã nhận" value={formatVnd(order.paidAmount)} />
           {balance < 0 && <Row label="Còn thiếu" value={formatVnd(-balance)} />}
-          {balance > 0 && <Row label="Chuyển dư (cần hoàn)" value={formatVnd(balance)} />}
+          {balance > 0 && (
+            <Row
+              label={balance > OVERPAYMENT_TOLERANCE ? "Chuyển dư (cần hoàn)" : "Chuyển dư (trong mức cho phép)"}
+              value={formatVnd(balance)}
+            />
+          )}
           <Row label="Thanh toán đủ lúc" value={order.paidAt ? formatDateTime(order.paidAt.toDate()) : "Chưa"} />
         </Card>
 
