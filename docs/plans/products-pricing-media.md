@@ -78,7 +78,12 @@ discount: {
 - Một hàm thuần duy nhất `getEffectivePrice(product, now)` tính giá đang bán; trang chủ, checkout và action tạo đơn
   đều gọi hàm này. Có unit test (đầu/cuối khoảng thời gian, làm tròn, không xuống dưới mức tối thiểu).
 - Trang chủ hiện giá gốc gạch ngang và giá đang bán.
-- Trang chủ được cache: đặt thời hạn cache ngắn (vài phút) để giá tự cập nhật khi đợt giảm giá bắt đầu hay kết thúc.
+- Đơn lưu cách tính giá ngay từ 8.9 (không chờ 8.10): `listPrice` (giá gốc) và `productDiscount` (số tiền giảm theo gói,
+  0 nếu không giảm); `amount` vẫn là số phải trả. Trang thanh toán, chi tiết đơn của user và admin hiện các dòng này khi
+  có giảm giá; đơn cũ thiếu hai field thì chỉ hiện số tiền.
+- Thời gian bắt đầu/kết thúc nhập theo giờ Việt Nam (UTC+7, không có giờ mùa hè); bỏ trống là không giới hạn phía đó.
+- Trang chủ được cache: dùng `cacheLife("minutes")` (làm mới sau 1 phút, hết hạn sau 1 giờ; vẫn được prerender) để giá
+  tự cập nhật trong vài phút khi đợt giảm giá bắt đầu hay kết thúc.
   Checkout luôn tính lại phía server nên không bao giờ bán sai giá.
 
 ## 4. Mã khuyến mãi (8.10)
@@ -110,7 +115,8 @@ Lượt dùng: `promoCodes/{CODE}/redemptions/{orderCode}` lưu `userId`, `disco
   lúc không vượt được giới hạn.
 - Việc tạo đơn hiện thử lại tối đa 5 lần khi mã đơn trùng; transaction mới phải giữ được cơ chế này.
 
-**Đơn lưu cách tính giá:** `listPrice`, `productDiscount`, `promoCode`, `promoDiscount`, `amount` (số phải trả).
+**Đơn lưu cách tính giá:** `listPrice`, `productDiscount` (đã có từ 8.9), thêm `promoCode`, `promoDiscount`;
+`amount` là số phải trả.
 Webhook vẫn so với `amount`, nên phần thanh toán không phải sửa. Trang thanh toán, chi tiết đơn của user và admin
 hiện các dòng giảm giá.
 

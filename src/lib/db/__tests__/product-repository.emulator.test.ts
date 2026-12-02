@@ -9,7 +9,7 @@ import {
   listProducts,
   updateProduct,
 } from "@/lib/db/product-repository";
-import type { ProductDocument } from "@/lib/db/types";
+import { DISCOUNT_TYPE, type ProductDocument } from "@/lib/db/types";
 import { getServerEnv } from "@/lib/env/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 
@@ -97,7 +97,7 @@ describe("product repository on the emulator", () => {
   });
 
   it("creates a product with server timestamps and never overwrites one", async () => {
-    const fields = { name: "Gói mới", description: "", price: 150_000, active: true, sortOrder: 30 };
+    const fields = { name: "Gói mới", description: "", price: 150_000, active: true, sortOrder: 30, discount: null };
 
     await expect(createProduct("goi-moi", fields)).resolves.toBe("created");
     await expect(createProduct("goi-moi", { ...fields, name: "Khác" })).resolves.toBe("already_exists");
@@ -126,4 +126,39 @@ describe("product repository on the emulator", () => {
 
     await expect(listProducts()).resolves.toEqual([]);
   });
+
+  it("stores a discount window as Timestamps, replaces it as a whole and clears it", async () => {
+    const startsAt = new Date("2026-12-01T02:00:00Z");
+    const endsAt = new Date("2026-12-31T16:59:00Z");
+    await createProduct("sale", {
+      name: "Sale",
+      description: "",
+      price: 200_000,
+      active: true,
+      sortOrder: 0,
+      discount: { type: DISCOUNT_TYPE.PERCENT, value: 20, startsAt, endsAt },
+    });
+
+    const stored = (await getProduct("sale"))?.discount;
+    expect(stored).toMatchObject({ type: DISCOUNT_TYPE.PERCENT, value: 20 });
+    expect(stored?.startsAt?.toDate()).toEqual(startsAt);
+    expect(stored?.endsAt?.toDate()).toEqual(endsAt);
+
+    await updateProduct("sale", { discount: { type: DISCOUNT_TYPE.FIXED, value: 30_000, startsAt: null, endsAt: null } });
+    await expect(getProduct("sale")).resolves.toMatchObject({
+      discount: { type: DISCOUNT_TYPE.FIXED, value: 30_000, startsAt: null, endsAt: null },
+    });
+
+    await updateProduct("sale", { discount: null });
+    await expect(getProduct("sale")).resolves.toMatchObject({ discount: null, price: 200_000 });
+  });
+
+  it("leaves the discount alone when a patch does not mention it", async () => {
+    await addProduct("kept", { discount: { type: DISCOUNT_TYPE.FIXED, value: 10_000, startsAt: null, endsAt: null } });
+
+    await updateProduct("kept", { active: false });
+
+    await expect(getProduct("kept")).resolves.toMatchObject({ active: false, discount: { value: 10_000 } });
+  });
 });
+

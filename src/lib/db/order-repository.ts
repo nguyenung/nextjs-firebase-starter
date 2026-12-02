@@ -11,6 +11,8 @@ const ORDERS_COLLECTION = "orders";
 
 export type NewOrder = Pick<OrderDocument, "orderCode" | "userId" | "productCode" | "amount"> & {
   productName: string;
+  listPrice: number;
+  productDiscount: number;
 };
 
 /** Fields a payment may change; `updatedAt` is always set by the repository. */

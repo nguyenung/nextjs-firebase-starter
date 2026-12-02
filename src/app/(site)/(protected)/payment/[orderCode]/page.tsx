@@ -30,6 +30,11 @@ export default async function PaymentPage({ params }: PageProps<"/payment/[order
       <h1 className="text-2xl font-semibold">Thanh toán đơn {orderCode}</h1>
       <p className="mt-2 text-sm text-foreground/70">
         {order.productName ?? order.productCode}: {formatVnd(order.amount)}
+        {order.listPrice !== undefined && order.productDiscount ? (
+          <span className="ml-1">
+            (giá gốc <s>{formatVnd(order.listPrice)}</s>, giảm {formatVnd(order.productDiscount)})
+          </span>
+        ) : null}
       </p>
 
       {order.status === ORDER_STATUS.PARTIAL && (

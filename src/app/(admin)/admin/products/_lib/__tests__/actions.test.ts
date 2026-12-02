@@ -62,6 +62,7 @@ describe("createProductAction", () => {
       price: 199_000,
       sortOrder: 30,
       active: true,
+      discount: null,
     });
     expect(updateTag).toHaveBeenCalledWith("products");
     expect(redirect).toHaveBeenCalledWith("/admin/products");
@@ -137,6 +138,7 @@ describe("updateProductAction", () => {
       price: 199_000,
       sortOrder: 30,
       active: true,
+      discount: null,
     });
     expect(updateTag).toHaveBeenCalledWith("products");
     expect(refresh).toHaveBeenCalled();
@@ -199,5 +201,76 @@ describe("setProductActiveAction", () => {
 
     await expect(setProductActiveAction(form({ code: "basic", active: "false" }))).rejects.toThrow(RedirectError);
     expect(updateProduct).not.toHaveBeenCalled();
+  });
+});
+
+describe("product discount fields", () => {
+  const WITH_DISCOUNT = { ...VALID, price: "200000", discountType: "percent", discountValue: "20" };
+
+  it("saves a percentage discount with its window read as Vietnam time", async () => {
+    await expect(
+      createProductAction(
+        IDLE,
+        form({ ...WITH_DISCOUNT, discountStartsAt: "2026-12-01T09:00", discountEndsAt: "2026-12-31T23:59" }),
+      ),
+    ).rejects.toThrow(RedirectError);
+
+    expect(createProduct).toHaveBeenCalledWith("goi-moi", expect.objectContaining({
+      price: 200_000,
+      discount: {
+        type: "percent",
+        value: 20,
+        startsAt: new Date("2026-12-01T02:00:00Z"),
+        endsAt: new Date("2026-12-31T16:59:00Z"),
+      },
+    }));
+  });
+
+  it("saves a fixed discount without a window, accepting thousands separators", async () => {
+    await expect(
+      updateProductAction(IDLE, form({ ...WITH_DISCOUNT, code: "basic", discountType: "fixed", discountValue: "50.000" })),
+    ).resolves.toMatchObject({ status: "saved" });
+
+    expect(updateProduct).toHaveBeenCalledWith("basic", expect.objectContaining({
+      discount: { type: "fixed", value: 50_000, startsAt: null, endsAt: null },
+    }));
+  });
+
+  it("clears the discount when the type is empty, ignoring leftover fields", async () => {
+    await updateProductAction(IDLE, form({ ...WITH_DISCOUNT, code: "basic", discountType: "", discountValue: "abc" }));
+
+    expect(updateProduct).toHaveBeenCalledWith("basic", expect.objectContaining({ discount: null }));
+  });
+
+  it.each([
+    ["an unknown type", { discountType: "free" }, /Loại giảm giá/],
+    ["a zero percentage", { discountValue: "0" }, /từ 1 đến 99/],
+    ["a 100% discount", { discountValue: "100" }, /từ 1 đến 99/],
+    ["a decimal percentage", { discountValue: "12.5" }, /từ 1 đến 99/],
+    ["a missing value", { discountValue: "" }, /từ 1 đến 99/],
+    ["a zero amount", { discountType: "fixed", discountValue: "0" }, /số nguyên dương/],
+    ["a percentage leaving less than the minimum", { price: "10.500", discountValue: "5" }, /Giá sau giảm phải từ/],
+    ["an amount leaving less than the minimum", { discountType: "fixed", discountValue: "190.001" }, /Giá sau giảm phải từ/],
+    ["an invalid start", { discountStartsAt: "2026-02-30T10:00" }, /bắt đầu giảm giá không hợp lệ/],
+    ["an end before the start", { discountStartsAt: "2026-12-02T10:00", discountEndsAt: "2026-12-02T09:00" }, /phải sau/],
+    ["an end equal to the start", { discountStartsAt: "2026-12-02T10:00", discountEndsAt: "2026-12-02T10:00" }, /phải sau/],
+  ])("rejects %s and keeps the input", async (_, override, message) => {
+    const fields = { ...WITH_DISCOUNT, ...override };
+
+    const state = await createProductAction(IDLE, form(fields));
+
+    expect(state).toMatchObject({
+      status: "error",
+      message: expect.stringMatching(message),
+      values: { discountType: fields.discountType, discountValue: fields.discountValue },
+    });
+    expect(createProduct).not.toHaveBeenCalled();
+  });
+
+  it("allows a discount that leaves exactly the minimum", async () => {
+    await expect(
+      createProductAction(IDLE, form({ ...WITH_DISCOUNT, discountType: "fixed", discountValue: "190.000" })),
+    ).rejects.toThrow(RedirectError);
+    expect(createProduct).toHaveBeenCalled();
   });
 });

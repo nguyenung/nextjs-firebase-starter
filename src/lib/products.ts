@@ -3,6 +3,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { listActiveProducts } from "@/lib/db/product-repository";
+import { getEffectivePrice } from "@/lib/pricing";
 
 /** Cache tag of the home page product list; revalidate it after saving a product. */
 export const PRODUCTS_CACHE_TAG = "products";
@@ -12,19 +13,28 @@ export type StorefrontProduct = {
   code: string;
   name: string;
   description: string;
+  listPrice: number;
+  /** Selling price when the cache entry was made; equals `listPrice` without a discount. */
   price: number;
+  /** Set for a percentage discount in effect, for the badge. */
+  percentOff: number | null;
 };
 
 /**
- * Products on sale for the home page, cached so the page stays prerendered: `next build` runs this
- * against Firestore (the emulator locally and in CI). For display only; checkout reads the product
- * directly, so a stale entry can never sell at a stale price.
+ * Products on sale for the home page, priced at the time the entry is made, and cached so the page
+ * stays prerendered: `next build` runs this against Firestore (the emulator locally and in CI).
+ * The short lifetime lets a discount's start or end show within minutes without an admin save.
+ * For display only; checkout prices the product again, so a stale entry never sells at a stale price.
  */
 export async function listStorefrontProducts(): Promise<StorefrontProduct[]> {
   "use cache";
   cacheTag(PRODUCTS_CACHE_TAG);
-  cacheLife("hours");
+  cacheLife("minutes");
 
+  const now = new Date();
   const products = await listActiveProducts();
-  return products.map(({ code, name, description, price }) => ({ code, name, description, price }));
+  return products.map((product) => {
+    const { listPrice, price, percentOff } = getEffectivePrice(product, now);
+    return { code: product.code, name: product.name, description: product.description, listPrice, price, percentOff };
+  });
 }

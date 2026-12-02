@@ -96,7 +96,15 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <Card title="Thanh toán">
-          <Row label="Giá" value={formatVnd(order.amount)} />
+          {order.listPrice !== undefined && order.productDiscount ? (
+            <>
+              <Row label="Giá gốc" value={formatVnd(order.listPrice)} />
+              <Row label="Giảm giá theo gói" value={`−${formatVnd(order.productDiscount)}`} />
+              <Row label="Phải trả" value={formatVnd(order.amount)} />
+            </>
+          ) : (
+            <Row label="Giá" value={formatVnd(order.amount)} />
+          )}
           <Row label="Đã nhận" value={formatVnd(order.paidAmount)} />
           {balance < 0 && <Row label="Còn thiếu" value={formatVnd(-balance)} />}
           {balance > 0 && <Row label="Chuyển dư (cần hoàn)" value={formatVnd(balance)} />}

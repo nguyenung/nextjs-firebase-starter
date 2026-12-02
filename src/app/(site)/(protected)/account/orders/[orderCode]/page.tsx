@@ -37,7 +37,15 @@ export default async function OrderDetailPage({ params }: PageProps<"/account/or
         <dl className="mt-4 divide-y divide-foreground/10 text-sm">
           <Row label="Mã đơn" value={orderCode} />
           <Row label="Gói" value={order.productName ?? order.productCode} />
-          <Row label="Giá" value={formatVnd(order.amount)} />
+          {order.listPrice !== undefined && order.productDiscount ? (
+            <>
+              <Row label="Giá gốc" value={formatVnd(order.listPrice)} />
+              <Row label="Giảm giá" value={`−${formatVnd(order.productDiscount)}`} />
+              <Row label="Phải trả" value={formatVnd(order.amount)} />
+            </>
+          ) : (
+            <Row label="Giá" value={formatVnd(order.amount)} />
+          )}
           <Row label="Đã thanh toán" value={formatVnd(order.paidAmount)} />
           {remaining > 0 && <Row label="Còn thiếu" value={formatVnd(remaining)} />}
           <Row label="Ngày tạo" value={formatDateTime(order.createdAt.toDate())} />

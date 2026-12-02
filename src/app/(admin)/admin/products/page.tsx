@@ -2,17 +2,36 @@ import Link from "next/link";
 
 import { Button, buttonClasses } from "@/components/Button";
 import { requireAdmin } from "@/lib/auth/guards";
-import { listProducts } from "@/lib/db/product-repository";
-import { formatVnd } from "@/lib/format";
+import { listProducts, type Product } from "@/lib/db/product-repository";
+import { DISCOUNT_TYPE } from "@/lib/db/types";
+import { formatDateTime, formatVnd } from "@/lib/format";
+import { getEffectivePrice } from "@/lib/pricing";
 
 import { setProductActiveAction } from "./_lib/actions";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
 export const instant = false;
 
+/** The discount and whether it applies now, ends later or is over; null without a discount. */
+function describeDiscount(product: Product, now: Date): { amount: string; when: string } | null {
+  const discount = product.discount;
+  if (!discount) return null;
+  const amount = discount.type === DISCOUNT_TYPE.PERCENT ? `−${discount.value}%` : `−${formatVnd(discount.value)}`;
+  if (discount.startsAt && now < discount.startsAt.toDate()) {
+    return { amount, when: `Từ ${formatDateTime(discount.startsAt.toDate())}` };
+  }
+  if (discount.endsAt && now >= discount.endsAt.toDate()) return { amount, when: "Đã hết hạn" };
+  return { amount, when: discount.endsAt ? `Đến ${formatDateTime(discount.endsAt.toDate())}` : "Đang áp dụng" };
+}
+
 export default async function AdminProductsPage() {
   await requireAdmin();
-  const products = await listProducts();
+  const now = new Date();
+  const rows = (await listProducts()).map((product) => ({
+    product,
+    effective: getEffectivePrice(product, now),
+    discount: describeDiscount(product, now),
+  }));
 
   return (
     <section className="w-full px-6 py-8">
@@ -28,7 +47,7 @@ export default async function AdminProductsPage() {
         </Link>
       </div>
 
-      {products.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="mt-6 text-sm text-foreground/70">Chưa có gói nào.</p>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-lg border border-foreground/15">
@@ -38,6 +57,7 @@ export default async function AdminProductsPage() {
                 <th className="px-4 py-2 font-medium">Tên</th>
                 <th className="px-4 py-2 font-medium">Code</th>
                 <th className="px-4 py-2 text-right font-medium">Giá</th>
+                <th className="px-4 py-2 font-medium">Giảm giá</th>
                 <th className="px-4 py-2 font-medium">Trạng thái</th>
                 <th className="px-4 py-2 text-right font-medium">Thứ tự</th>
                 <th className="px-4 py-2 font-medium">
@@ -46,7 +66,7 @@ export default async function AdminProductsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-foreground/10">
-              {products.map((product) => (
+              {rows.map(({ product, effective, discount }) => (
                 <tr key={product.code} className={product.active ? undefined : "text-foreground/60"}>
                   <td className="px-4 py-2">
                     <Link href={`/admin/products/${product.code}`} className="font-medium hover:underline">
@@ -56,7 +76,22 @@ export default async function AdminProductsPage() {
                   <td className="px-4 py-2">
                     <code className="text-xs">{product.code}</code>
                   </td>
-                  <td className="px-4 py-2 text-right whitespace-nowrap">{formatVnd(product.price)}</td>
+                  <td className="px-4 py-2 text-right whitespace-nowrap">
+                    {formatVnd(product.price)}
+                    {effective.discount > 0 && (
+                      <span className="block text-xs text-foreground/60">Đang bán {formatVnd(effective.price)}</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2">
+                    {discount ? (
+                      <>
+                        <span className="font-medium">{discount.amount}</span>
+                        <span className="block text-xs text-foreground/60">{discount.when}</span>
+                      </>
+                    ) : (
+                      <span className="text-foreground/50">-</span>
+                    )}
+                  </td>
                   <td className="px-4 py-2">
                     {product.active ? (
                       <span className="inline-flex rounded-full bg-green-600/15 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:text-green-400">

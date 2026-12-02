@@ -1,12 +1,12 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { redirect } from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createCheckoutOrder } from "@/app/(site)/(protected)/checkout/_lib/actions";
 import { requireUser } from "@/lib/auth/guards";
 import { createOrder } from "@/lib/db/order-repository";
 import { getProduct, type Product } from "@/lib/db/product-repository";
-import { USER_ROLE } from "@/lib/db/types";
+import { DISCOUNT_TYPE, USER_ROLE } from "@/lib/db/types";
 import { generateOrderCode } from "@/lib/payments/order-code";
 
 class RedirectError extends Error {}
@@ -34,7 +34,12 @@ function form(fields: Record<string, string>) {
   return data;
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
   vi.clearAllMocks();
   vi.mocked(requireUser).mockResolvedValue({ id: "user-1", email: "a@example.com", name: "An", role: USER_ROLE.USER, notificationsReadAt: null });
   // clearAllMocks keeps unused once-values queued from the previous test
@@ -55,9 +60,49 @@ describe("createCheckoutOrder", () => {
       userId: "user-1",
       productCode: "basic",
       productName: "Gói cơ bản",
+      listPrice: 199_000,
+      productDiscount: 0,
       amount: 199_000,
     });
     expect(redirect).toHaveBeenCalledWith("/payment/DH00000001");
+  });
+
+  it("charges the discounted price in effect now and records how it was made up", async () => {
+    vi.setSystemTime(new Date("2026-12-10T00:00:00Z"));
+    vi.mocked(getProduct).mockResolvedValue({
+      ...PRODUCTS.pro,
+      discount: {
+        type: DISCOUNT_TYPE.PERCENT,
+        value: 20,
+        startsAt: Timestamp.fromDate(new Date("2026-12-01T00:00:00Z")),
+        endsAt: Timestamp.fromDate(new Date("2026-12-31T00:00:00Z")),
+      },
+    });
+
+    await expect(createCheckoutOrder(form({ productCode: "pro" }))).rejects.toThrow(RedirectError);
+
+    expect(createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ productCode: "pro", listPrice: 499_000, productDiscount: 99_800, amount: 399_200 }),
+    );
+  });
+
+  it("charges the list price once the discount has ended", async () => {
+    vi.setSystemTime(new Date("2026-12-31T00:00:00Z"));
+    vi.mocked(getProduct).mockResolvedValue({
+      ...PRODUCTS.pro,
+      discount: {
+        type: DISCOUNT_TYPE.FIXED,
+        value: 100_000,
+        startsAt: null,
+        endsAt: Timestamp.fromDate(new Date("2026-12-31T00:00:00Z")),
+      },
+    });
+
+    await expect(createCheckoutOrder(form({ productCode: "pro" }))).rejects.toThrow(RedirectError);
+
+    expect(createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ listPrice: 499_000, productDiscount: 0, amount: 499_000 }),
+    );
   });
 
   it("retries with a new code when the code is taken", async () => {

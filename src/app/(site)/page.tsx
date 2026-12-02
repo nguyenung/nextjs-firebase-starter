@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import { Container } from "@/components/Container";
-import { formatVnd } from "@/lib/format";
+import { ProductPrice } from "@/components/ProductPrice";
 import { listStorefrontProducts } from "@/lib/products";
 
 import { BuyButton } from "./_components/BuyButton";
@@ -27,7 +27,7 @@ export default async function HomePage() {
             <div key={product.code} className="flex flex-col rounded-lg border border-foreground/15 p-6">
               <h2 className="font-medium">{product.name}</h2>
               <p className="mt-1 text-sm text-foreground/70">{product.description}</p>
-              <p className="mt-4 text-2xl font-semibold">{formatVnd(product.price)}</p>
+              <ProductPrice listPrice={product.listPrice} price={product.price} percentOff={product.percentOff} />
               <BuyButton productCode={product.code} />
             </div>
           ))}

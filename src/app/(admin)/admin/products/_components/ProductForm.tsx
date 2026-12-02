@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { Button, buttonClasses } from "@/components/Button";
+import { DISCOUNT_TYPE } from "@/lib/db/types";
+import { formatVnd } from "@/lib/format";
+import { MIN_ORDER_AMOUNT } from "@/lib/pricing";
 
 import {
   createProductAction,
@@ -26,12 +29,16 @@ export function ProductForm({ mode, initialValues, priceHint }: Props) {
     mode === "create" ? createProductAction : updateProductAction,
     { status: "idle" },
   );
-  // React resets the form after the action; defaults follow what was last submitted, so a
-  // rejected form keeps the admin's input
+  // React resets the form after every action, back to each field's default. Defaults follow what
+  // was last submitted, so a rejected form keeps the admin's input and a saved one shows what was
+  // saved. A <select> only takes its defaultValue on mount, so the form is remounted (new key)
+  // whenever the submitted values change; otherwise the reset would put the discount type back to
+  // the value the page loaded with, and the next save would quietly write that back.
   const values = state.status === "idle" ? initialValues : state.values;
+  const formKey = state.status === "idle" ? "initial" : JSON.stringify(state.values);
 
   return (
-    <form action={formAction} className="mt-6 max-w-xl space-y-5">
+    <form key={formKey} action={formAction} className="mt-6 max-w-xl space-y-5">
       <div>
         <label htmlFor="code" className="block text-sm font-medium">
           Code
@@ -114,6 +121,63 @@ export function ProductForm({ mode, initialValues, priceHint }: Props) {
         </div>
       </div>
 
+      <fieldset className="space-y-4 rounded-lg border border-foreground/15 p-4">
+        <legend className="px-1 text-sm font-medium">Giảm giá</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="discountType" className="block text-sm">
+              Loại
+            </label>
+            <select id="discountType" name="discountType" defaultValue={values.discountType} className={inputClasses}>
+              <option value="">Không giảm</option>
+              <option value={DISCOUNT_TYPE.PERCENT}>Phần trăm (%)</option>
+              <option value={DISCOUNT_TYPE.FIXED}>Số tiền (VND)</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="discountValue" className="block text-sm">
+              Mức giảm
+            </label>
+            <input
+              id="discountValue"
+              name="discountValue"
+              inputMode="numeric"
+              defaultValue={values.discountValue}
+              placeholder="20 hoặc 50.000"
+              className={inputClasses}
+            />
+          </div>
+          <div>
+            <label htmlFor="discountStartsAt" className="block text-sm">
+              Bắt đầu
+            </label>
+            <input
+              id="discountStartsAt"
+              name="discountStartsAt"
+              type="datetime-local"
+              defaultValue={values.discountStartsAt}
+              className={inputClasses}
+            />
+          </div>
+          <div>
+            <label htmlFor="discountEndsAt" className="block text-sm">
+              Kết thúc
+            </label>
+            <input
+              id="discountEndsAt"
+              name="discountEndsAt"
+              type="datetime-local"
+              defaultValue={values.discountEndsAt}
+              className={inputClasses}
+            />
+          </div>
+        </div>
+        <p className="text-xs text-foreground/60">
+          Giờ Việt Nam. Bỏ trống bắt đầu hoặc kết thúc để không giới hạn phía đó. Giá sau giảm phải từ{" "}
+          {formatVnd(MIN_ORDER_AMOUNT)}. Trang chủ cập nhật trong vài phút khi đợt giảm bắt đầu hay kết thúc.
+        </p>
+      </fieldset>
+
       <label className="flex gap-3">
         <input type="checkbox" name="active" defaultChecked={values.active} className="mt-1 size-4" />
         <span>
@@ -124,7 +188,7 @@ export function ProductForm({ mode, initialValues, priceHint }: Props) {
 
       {mode === "edit" && (
         <p className="rounded-md bg-foreground/5 p-3 text-xs text-foreground/70">
-          Đổi giá hay tên chỉ áp dụng cho đơn mới; đơn đã tạo giữ giá và tên lúc mua.
+          Đổi giá, giảm giá hay tên chỉ áp dụng cho đơn mới; đơn đã tạo giữ giá và tên lúc mua.
         </p>
       )}
 

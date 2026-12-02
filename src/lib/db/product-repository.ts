@@ -1,17 +1,40 @@
 import "server-only";
 
-import { FieldValue, type WithFieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type WithFieldValue } from "firebase-admin/firestore";
 
 import { isAlreadyExistsError, isNotFoundError } from "@/lib/db/firestore-errors";
-import { PRODUCT_CODE_MAX_LENGTH, PRODUCT_CODE_PATTERN, type ProductDocument } from "@/lib/db/types";
+import {
+  PRODUCT_CODE_MAX_LENGTH,
+  PRODUCT_CODE_PATTERN,
+  type ProductDiscount,
+  type ProductDocument,
+} from "@/lib/db/types";
 import { getAdminDb } from "@/lib/firebase/admin";
 
 const PRODUCTS_COLLECTION = "products";
 
 export type Product = ProductDocument & { code: string };
 
+/** A discount as callers give it: plain dates, stored as Timestamps. */
+export type ProductDiscountInput = Omit<ProductDiscount, "startsAt" | "endsAt"> & {
+  startsAt: Date | null;
+  endsAt: Date | null;
+};
+
 /** Fields an admin edits; timestamps are set by the repository and the code never changes. */
-export type ProductFields = Pick<ProductDocument, "name" | "description" | "price" | "active" | "sortOrder">;
+export type ProductFields = Pick<ProductDocument, "name" | "description" | "price" | "active" | "sortOrder"> & {
+  discount: ProductDiscountInput | null;
+};
+
+function toStoredDiscount(discount: ProductDiscountInput | null): ProductDiscount | null {
+  if (!discount) return null;
+  return {
+    type: discount.type,
+    value: discount.value,
+    startsAt: discount.startsAt ? Timestamp.fromDate(discount.startsAt) : null,
+    endsAt: discount.endsAt ? Timestamp.fromDate(discount.endsAt) : null,
+  };
+}
 
 function productsCollection() {
   return getAdminDb().collection(PRODUCTS_COLLECTION);
@@ -57,6 +80,7 @@ export async function listProducts(): Promise<Product[]> {
 export async function createProduct(code: string, fields: ProductFields): Promise<"created" | "already_exists"> {
   const data: WithFieldValue<ProductDocument> = {
     ...fields,
+    discount: toStoredDiscount(fields.discount),
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   };
@@ -75,10 +99,12 @@ export async function createProduct(code: string, fields: ProductFields): Promis
  */
 export async function updateProduct(code: string, patch: Partial<ProductFields>): Promise<"updated" | "not_found"> {
   if (!isValidProductCode(code)) return "not_found";
+  const { discount, ...rest } = patch;
+  const data: Record<string, unknown> = { ...rest, updatedAt: FieldValue.serverTimestamp() };
+  // `discount` is replaced as a whole (null clears it), never merged field by field
+  if (discount !== undefined) data.discount = toStoredDiscount(discount);
   try {
-    await productsCollection()
-      .doc(code)
-      .update({ ...patch, updatedAt: FieldValue.serverTimestamp() });
+    await productsCollection().doc(code).update(data);
     return "updated";
   } catch (error) {
     if (isNotFoundError(error)) return "not_found";

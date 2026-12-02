@@ -45,6 +45,11 @@ export type OrderDocument = {
    * only); show `productCode` instead.
    */
   productName?: string;
+  /** The product's price before any discount. Missing on orders created before discounts existed. */
+  listPrice?: number;
+  /** VND taken off by the product's own discount; 0 when none applied. Missing like `listPrice`. */
+  productDiscount?: number;
+  /** What the customer must pay: `listPrice - productDiscount`. Payments are matched against this. */
   amount: number;
   paidAmount: number;
   status: OrderStatus;
@@ -65,6 +70,23 @@ export const PRODUCT_CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** Longest product code accepted; keeps ids and URLs short. */
 export const PRODUCT_CODE_MAX_LENGTH = 50;
 
+export const DISCOUNT_TYPE = {
+  /** `value` is a whole percentage, 1–99, rounded down to whole VND. */
+  PERCENT: "percent",
+  /** `value` is an amount in VND. */
+  FIXED: "fixed",
+} as const;
+
+export type DiscountType = (typeof DISCOUNT_TYPE)[keyof typeof DISCOUNT_TYPE];
+
+/** A product's own discount; applies while `startsAt <= now < endsAt` (null = unbounded on that side). */
+export type ProductDiscount = {
+  type: DiscountType;
+  value: number;
+  startsAt: Timestamp | null;
+  endsAt: Timestamp | null;
+};
+
 /**
  * `products/{code}`: something a visitor can buy. The document id is the product code, which orders
  * reference, so it never changes after creation. Products are never deleted: `active: false` hides
@@ -78,6 +100,8 @@ export type ProductDocument = {
   active: boolean;
   /** Ascending order on the home page. */
   sortOrder: number;
+  /** Missing on products saved before discounts existed; read it as null. */
+  discount?: ProductDiscount | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
