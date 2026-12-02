@@ -31,6 +31,8 @@ jobs:
       FIREBASE_PROJECT_ID: demo-firebase-starter
       FIRESTORE_EMULATOR_HOST: 127.0.0.1:8082
       FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      # No GCP metadata server probe on the emulators (see .env.example)
+      METADATA_SERVER_DETECTION: none
     steps:
       - uses: actions/checkout@v7
       # Version from `packageManager` in package.json
@@ -39,6 +41,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # The build runs on the Firestore emulator (see the Build step), which runs on Java
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
       - run: pnpm install --frozen-lockfile
 
       - name: Lint
@@ -52,8 +59,10 @@ jobs:
         run: pnpm --filter worker typecheck
       - name: Worker tests
         run: pnpm --filter worker test
+      # Prerendering the home page reads products from Firestore ("use cache"), so the build needs
+      # the emulator. It starts empty, so the page builds with no products.
       - name: Build
-        run: pnpm build
+        run: pnpm exec firebase emulators:exec --project demo-firebase-starter --only firestore "pnpm build"
 
   emulator-tests:
     name: Emulator tests (rules, repositories, payment flow)

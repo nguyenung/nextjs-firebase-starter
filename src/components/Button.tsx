@@ -1,12 +1,13 @@
 import type { ComponentProps } from "react";
 
-type ButtonVariant = "primary" | "secondary" | "ghost";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "sm" | "md";
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary: "bg-foreground text-background hover:bg-foreground/85",
   secondary: "border border-foreground/20 hover:bg-foreground/5",
   ghost: "hover:bg-foreground/5",
+  danger: "bg-red-600 text-white hover:bg-red-700",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

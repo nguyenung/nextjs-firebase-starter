@@ -15,7 +15,9 @@
     "test:watch": "vitest",
     "test:emulator": "vitest run --config vitest.emulator.config.mts",
     "emulators": "firebase emulators:start --project demo-firebase-starter --import .firebase/emulator-data --export-on-exit",
-    "seed:notifications": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-notification-jobs.mts"
+    "seed:notifications": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-notification-jobs.mts",
+    "seed:products": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-products.mts",
+    "seed:promo-codes": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-promo-codes.mts"
   },
   "dependencies": {
     "client-only": "^0.0.1",

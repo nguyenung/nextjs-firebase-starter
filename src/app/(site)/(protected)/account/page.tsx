@@ -6,7 +6,6 @@ import { requireUser } from "@/lib/auth/guards";
 import { listOrdersByUser } from "@/lib/db/order-repository";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { orderDetailPath } from "@/lib/orders";
-import { getProductByCode } from "@/lib/products";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
 export const instant = false;
@@ -51,7 +50,7 @@ export default async function AccountPage() {
                       {order.orderCode}
                     </Link>
                   </td>
-                  <td className="px-4 py-2">{getProductByCode(order.productCode)?.name ?? order.productCode}</td>
+                  <td className="px-4 py-2">{order.productName ?? order.productCode}</td>
                   <td className="px-4 py-2 text-right whitespace-nowrap">{formatVnd(order.amount)}</td>
                   <td className="px-4 py-2">
                     <OrderStatusBadge status={order.status} />

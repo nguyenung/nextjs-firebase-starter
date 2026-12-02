@@ -6,8 +6,7 @@ import { Container } from "@/components/Container";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { ORDER_STATUS, type OrderDocument } from "@/lib/db/types";
 import { formatDateTime, formatVnd } from "@/lib/format";
-import { getOwnOrder, paymentPath } from "@/lib/orders";
-import { getProductByCode } from "@/lib/products";
+import { getOverpayment, getOwnOrder, paymentPath } from "@/lib/orders";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
 export const instant = false;
@@ -15,7 +14,6 @@ export const instant = false;
 export default async function OrderDetailPage({ params }: PageProps<"/account/orders/[orderCode]">) {
   const { orderCode } = await params;
   const order = await getOwnOrder(orderCode);
-  const product = getProductByCode(order.productCode);
   const remaining = Math.max(order.amount - order.paidAmount, 0);
 
   return (
@@ -38,8 +36,21 @@ export default async function OrderDetailPage({ params }: PageProps<"/account/or
         <h2 className="font-semibold">Thông tin đơn</h2>
         <dl className="mt-4 divide-y divide-foreground/10 text-sm">
           <Row label="Mã đơn" value={orderCode} />
-          <Row label="Gói" value={product?.name ?? order.productCode} />
-          <Row label="Giá" value={formatVnd(order.amount)} />
+          <Row label="Gói" value={order.productName ?? order.productCode} />
+          {order.listPrice !== undefined && (order.productDiscount || order.promoDiscount) ? (
+            <>
+              <Row label="Giá gốc" value={formatVnd(order.listPrice)} />
+              {order.productDiscount ? (
+                <Row label="Giảm giá" value={`−${formatVnd(order.productDiscount)}`} />
+              ) : null}
+              {order.promoCode && order.promoDiscount ? (
+                <Row label={`Mã ${order.promoCode}`} value={`−${formatVnd(order.promoDiscount)}`} />
+              ) : null}
+              <Row label="Phải trả" value={formatVnd(order.amount)} />
+            </>
+          ) : (
+            <Row label="Giá" value={formatVnd(order.amount)} />
+          )}
           <Row label="Đã thanh toán" value={formatVnd(order.paidAmount)} />
           {remaining > 0 && <Row label="Còn thiếu" value={formatVnd(remaining)} />}
           <Row label="Ngày tạo" value={formatDateTime(order.createdAt.toDate())} />
@@ -80,13 +91,18 @@ function PaymentSummary({ order, remaining }: { order: OrderDocument; remaining:
       );
     case ORDER_STATUS.PAID:
       return <p className="mt-3 text-sm text-foreground/70">Đơn đã được thanh toán đủ.</p>;
-    case ORDER_STATUS.OVERPAID:
+    case ORDER_STATUS.OVERPAID: {
+      const overpayment = getOverpayment(order);
       return (
         <p className="mt-3 text-sm text-foreground/70">
-          Đơn đã được thanh toán đủ. Bạn đã chuyển dư {formatVnd(order.paidAmount - order.amount)}, chúng tôi sẽ liên hệ
-          để hoàn lại.
+          Đơn đã được thanh toán đủ.
+          {overpayment &&
+            (overpayment.refundable
+              ? ` Bạn đã chuyển dư ${formatVnd(overpayment.amount)}, chúng tôi sẽ liên hệ để hoàn lại.`
+              : ` Bạn đã chuyển dư ${formatVnd(overpayment.amount)}.`)}
         </p>
       );
+    }
   }
 }
 

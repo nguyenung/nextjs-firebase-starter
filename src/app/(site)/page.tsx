@@ -1,13 +1,15 @@
 import { Suspense } from "react";
 
 import { Container } from "@/components/Container";
-import { formatVnd } from "@/lib/format";
-import { PRODUCTS } from "@/lib/products";
+import { ProductPrice } from "@/components/ProductPrice";
+import { listStorefrontProducts } from "@/lib/products";
 
 import { BuyButton } from "./_components/BuyButton";
 import { SignInNotice } from "./_components/SignInNotice";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const products = await listStorefrontProducts();
+
   return (
     <Container className="py-16">
       {/* Reads the query string, so it renders on the client and the page itself stays static */}
@@ -17,16 +19,20 @@ export default function HomePage() {
       <h1 className="text-3xl font-semibold">Firebase Starter</h1>
       <p className="mt-4 text-foreground/70">Landing page.</p>
 
-      <div className="mt-10 grid gap-4 sm:grid-cols-2">
-        {PRODUCTS.map((product) => (
-          <div key={product.code} className="flex flex-col rounded-lg border border-foreground/15 p-6">
-            <h2 className="font-medium">{product.name}</h2>
-            <p className="mt-1 text-sm text-foreground/70">{product.description}</p>
-            <p className="mt-4 text-2xl font-semibold">{formatVnd(product.price)}</p>
-            <BuyButton productCode={product.code} />
-          </div>
-        ))}
-      </div>
+      {products.length === 0 ? (
+        <p className="mt-10 text-foreground/70">Chưa có gói nào.</p>
+      ) : (
+        <div className="mt-10 grid gap-4 sm:grid-cols-2">
+          {products.map((product) => (
+            <div key={product.code} className="flex flex-col rounded-lg border border-foreground/15 p-6">
+              <h2 className="font-medium">{product.name}</h2>
+              <p className="mt-1 text-sm text-foreground/70">{product.description}</p>
+              <ProductPrice listPrice={product.listPrice} price={product.price} percentOff={product.percentOff} />
+              <BuyButton productCode={product.code} />
+            </div>
+          ))}
+        </div>
+      )}
     </Container>
   );
 }

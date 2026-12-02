@@ -48,7 +48,7 @@ beforeEach(async () => {
     .collection("users")
     .doc("user-1")
     .set({ email: "an@example.com", name: "An", role: USER_ROLE.USER, createdAt: now, updatedAt: now });
-  await createOrder({ orderCode: ORDER_CODE, userId: "user-1", productCode: "basic", amount: 199_000 });
+  await createOrder({ orderCode: ORDER_CODE, userId: "user-1", productCode: "basic", productName: "Gói cơ bản", listPrice: 199_000, productDiscount: 0, promoCode: null, promoDiscount: 0, amount: 199_000 });
 });
 
 describe("attachTransactionToOrder on the emulator", () => {

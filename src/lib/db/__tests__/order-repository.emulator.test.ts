@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   createOrder,
   getOrderByCode,
+  type NewOrder,
   getOrderByCodeInTransaction,
   countOrdersNeedingAttention,
   listOrders,
@@ -14,7 +15,7 @@ import { ORDER_STATUS } from "@/lib/db/types";
 import { getServerEnv } from "@/lib/env/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 
-const newOrder = { orderCode: "DH-TEST-1", userId: "user-1", productCode: "basic", amount: 199000 };
+const newOrder = { orderCode: "DH-TEST-1", userId: "user-1", productCode: "basic", productName: "Gói cơ bản", listPrice: 199000, productDiscount: 0, promoCode: null, promoDiscount: 0, amount: 199000 };
 
 beforeEach(async () => {
   // Wipe only the test project (vitest.emulator.config.mts), never the development data
@@ -149,4 +150,48 @@ describe("order repository on the emulator", () => {
     ).rejects.toThrow();
     await expect(getOrderByCode("DH-UNKNOWN")).resolves.toBeNull();
   });
+
+  it("filters by customer, product and promo code, together or alone", async () => {
+    const order = (orderCode: string, fields: Partial<NewOrder>) => createOrder({ ...newOrder, orderCode, ...fields });
+    await order("DH-F1", { userId: "user-1", productCode: "basic", promoCode: null });
+    await order("DH-F2", { userId: "user-1", productCode: "pro", promoCode: "WELCOME10" });
+    await order("DH-F3", { userId: "user-2", productCode: "pro", promoCode: "WELCOME10" });
+    await order("DH-F4", { userId: "user-2", productCode: "pro", promoCode: "SAVE50K" });
+
+    const codes = async (filters: Parameters<typeof listOrders>[0]) =>
+      (await listOrders(filters)).items.map((item) => item.orderCode);
+    const base = { limit: 10, after: null, since: null };
+
+    await expect(codes({ ...base, userId: "user-1" })).resolves.toEqual(["DH-F2", "DH-F1"]);
+    await expect(codes({ ...base, productCode: "pro" })).resolves.toEqual(["DH-F4", "DH-F3", "DH-F2"]);
+    await expect(codes({ ...base, promoCode: "WELCOME10" })).resolves.toEqual(["DH-F3", "DH-F2"]);
+    await expect(codes({ ...base, userId: "user-2", productCode: "pro", promoCode: "WELCOME10" })).resolves.toEqual([
+      "DH-F3",
+    ]);
+    await expect(listOrders({ ...base, productCode: "pro", promoCode: "WELCOME10" })).resolves.toMatchObject({ total: 2 });
+  });
+
+  it("filters by a creation range, start included and end excluded", async () => {
+    const orders = getAdminDb().collection("orders");
+    for (const [orderCode, iso] of [
+      ["DH-R1", "2026-11-30T16:59:59Z"],
+      ["DH-R2", "2026-11-30T17:00:00Z"],
+      ["DH-R3", "2026-12-01T16:59:59Z"],
+      ["DH-R4", "2026-12-01T17:00:00Z"],
+    ]) {
+      await createOrder({ ...newOrder, orderCode });
+      await orders.doc(orderCode).update({ createdAt: Timestamp.fromDate(new Date(iso)) });
+    }
+
+    const page = await listOrders({
+      limit: 10,
+      after: null,
+      since: new Date("2026-11-30T17:00:00Z"),
+      until: new Date("2026-12-01T17:00:00Z"),
+    });
+
+    expect(page.items.map((item) => item.orderCode)).toEqual(["DH-R3", "DH-R2"]);
+    expect(page.total).toBe(2);
+  });
 });
+

@@ -54,6 +54,22 @@ export async function setNotificationsReadAt(uid: string, at: Timestamp): Promis
   await userRef(uid).update({ notificationsReadAt: at, updatedAt: FieldValue.serverTimestamp() });
 }
 
+/**
+ * The id of the user with this email, or null. Emails come from Firebase Auth; the lookup is exact
+ * apart from case and surrounding spaces, which admins type loosely.
+ */
+export async function findUserIdByEmail(email: string): Promise<string | null> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return null;
+  const users = getAdminDb().collection(USERS_COLLECTION);
+  // Auth usually stores emails lowercase; also try the address exactly as typed
+  for (const candidate of new Set([normalized, email.trim()])) {
+    const snapshot = await users.where("email", "==", candidate).limit(1).get();
+    if (!snapshot.empty) return snapshot.docs[0].id;
+  }
+  return null;
+}
+
 /** Users by id in one round trip; ids without a document are left out of the map. */
 export async function getUsersByIds(uids: string[]): Promise<Map<string, UserDocument>> {
   const unique = [...new Set(uids)];

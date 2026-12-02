@@ -2,7 +2,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { USER_ROLE } from "@/lib/db/types";
-import { getUserById, getUsersByIds, listUsers, setNotificationsReadAt } from "@/lib/db/user-repository";
+import { findUserIdByEmail, getUserById, getUsersByIds, listUsers, setNotificationsReadAt } from "@/lib/db/user-repository";
 import { getServerEnv } from "@/lib/env/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 
@@ -63,3 +63,18 @@ describe("setNotificationsReadAt on the emulator", () => {
     expect((await getUserById("ada"))?.notificationsReadAt?.toMillis()).toBe(1_700_000_000_000);
   });
 });
+
+describe("findUserIdByEmail on the emulator", () => {
+  it("finds a user by email, ignoring case and surrounding spaces", async () => {
+    const now = Timestamp.now();
+    await getAdminDb()
+      .collection("users")
+      .doc("a")
+      .set({ email: "an@example.com", name: "An", role: USER_ROLE.USER, createdAt: now, updatedAt: now });
+
+    await expect(findUserIdByEmail("  An@Example.COM ")).resolves.toBe("a");
+    await expect(findUserIdByEmail("other@example.com")).resolves.toBeNull();
+    await expect(findUserIdByEmail("   ")).resolves.toBeNull();
+  });
+});
+

@@ -35,7 +35,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.mocked(requireAdmin).mockResolvedValue({ id: "admin-1", email: "admin@example.com", name: null, role: USER_ROLE.ADMIN, notificationsReadAt: null });
-  await createOrder({ orderCode: ORDER_CODE, userId: "user-1", productCode: "basic", amount: 199_000 });
+  await createOrder({ orderCode: ORDER_CODE, userId: "user-1", productCode: "basic", productName: "Gói cơ bản", listPrice: 199_000, productDiscount: 0, promoCode: null, promoDiscount: 0, amount: 199_000 });
 });
 
 describe("addNote on the emulator", () => {

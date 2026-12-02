@@ -23,7 +23,7 @@ const BEFORE = Timestamp.fromDate(new Date("2026-10-15T00:00:00Z"));
 const AFTER = Timestamp.fromDate(new Date("2026-11-15T00:00:00Z"));
 
 async function seedOrder(orderCode: string, status: OrderStatus, createdAt = AFTER) {
-  await createOrder({ orderCode, userId: "user-1", productCode: "basic", amount: 199_000 });
+  await createOrder({ orderCode, userId: "user-1", productCode: "basic", productName: "Gói cơ bản", listPrice: 199_000, productDiscount: 0, promoCode: null, promoDiscount: 0, amount: 199_000 });
   await getAdminDb().collection("orders").doc(orderCode).update({ status, createdAt });
 }
 

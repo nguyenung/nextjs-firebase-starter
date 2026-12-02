@@ -6,7 +6,6 @@ import { getServerEnv } from "@/lib/env/server";
 import { formatVnd } from "@/lib/format";
 import { getOwnOrder, isPaid, successPath } from "@/lib/orders";
 import { buildSepayQrUrl } from "@/lib/payments/sepay/qr";
-import { getProductByCode } from "@/lib/products";
 
 import { CopyButton } from "./_components/CopyButton";
 import { OrderStatusListener } from "./_components/OrderStatusListener";
@@ -25,13 +24,19 @@ export default async function PaymentPage({ params }: PageProps<"/payment/[order
       ? { code: env.SEPAY_BANK_CODE, accountNumber: env.SEPAY_BANK_ACCOUNT_NUMBER, accountName: env.SEPAY_BANK_ACCOUNT_NAME }
       : null;
   const remaining = order.amount - order.paidAmount;
-  const product = getProductByCode(order.productCode);
 
   return (
     <Container className="max-w-md py-16">
       <h1 className="text-2xl font-semibold">Thanh toán đơn {orderCode}</h1>
       <p className="mt-2 text-sm text-foreground/70">
-        {product?.name ?? order.productCode}: {formatVnd(order.amount)}
+        {order.productName ?? order.productCode}: {formatVnd(order.amount)}
+        {order.listPrice !== undefined && (order.productDiscount || order.promoDiscount) ? (
+          <span className="ml-1">
+            (giá gốc <s>{formatVnd(order.listPrice)}</s>
+            {order.productDiscount ? `, giảm ${formatVnd(order.productDiscount)}` : ""}
+            {order.promoCode && order.promoDiscount ? `, mã ${order.promoCode} −${formatVnd(order.promoDiscount)}` : ""})
+          </span>
+        ) : null}
       </p>
 
       {order.status === ORDER_STATUS.PARTIAL && (

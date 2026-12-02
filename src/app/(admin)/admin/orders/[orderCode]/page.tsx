@@ -20,7 +20,7 @@ import {
 } from "@/lib/db/types";
 import { getUserById } from "@/lib/db/user-repository";
 import { formatDateTime, formatVnd } from "@/lib/format";
-import { getProductByCode } from "@/lib/products";
+import { OVERPAYMENT_TOLERANCE } from "@/lib/payments/apply-payment";
 
 import { NoteForm } from "./_components/NoteForm";
 import { addNote, markHandled } from "./_lib/actions";
@@ -58,7 +58,6 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
     listNotificationJobsByOrder(orderCode),
     listOrderNotes(orderCode),
   ]);
-  const product = getProductByCode(order.productCode);
   const balance = order.paidAmount - order.amount;
   const transactionsTotal = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
 
@@ -98,10 +97,28 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <Card title="Thanh toán">
-          <Row label="Giá" value={formatVnd(order.amount)} />
+          {order.listPrice !== undefined && (order.productDiscount || order.promoDiscount) ? (
+            <>
+              <Row label="Giá gốc" value={formatVnd(order.listPrice)} />
+              {order.productDiscount ? (
+                <Row label="Giảm giá theo gói" value={`−${formatVnd(order.productDiscount)}`} />
+              ) : null}
+              {order.promoCode && order.promoDiscount ? (
+                <Row label={`Mã ${order.promoCode}`} value={`−${formatVnd(order.promoDiscount)}`} />
+              ) : null}
+              <Row label="Phải trả" value={formatVnd(order.amount)} />
+            </>
+          ) : (
+            <Row label="Giá" value={formatVnd(order.amount)} />
+          )}
           <Row label="Đã nhận" value={formatVnd(order.paidAmount)} />
           {balance < 0 && <Row label="Còn thiếu" value={formatVnd(-balance)} />}
-          {balance > 0 && <Row label="Chuyển dư (cần hoàn)" value={formatVnd(balance)} />}
+          {balance > 0 && (
+            <Row
+              label={balance > OVERPAYMENT_TOLERANCE ? "Chuyển dư (cần hoàn)" : "Chuyển dư (trong mức cho phép)"}
+              value={formatVnd(balance)}
+            />
+          )}
           <Row label="Thanh toán đủ lúc" value={order.paidAt ? formatDateTime(order.paidAt.toDate()) : "Chưa"} />
         </Card>
 
@@ -113,7 +130,7 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
         </Card>
 
         <Card title="Đơn hàng">
-          <Row label="Gói" value={product ? `${product.name} (${product.code})` : order.productCode} />
+          <Row label="Gói" value={order.productName ? `${order.productName} (${order.productCode})` : order.productCode} />
           <Row label="Tạo lúc" value={formatDateTime(order.createdAt.toDate())} />
           <Row label="Cập nhật lúc" value={formatDateTime(order.updatedAt.toDate())} />
         </Card>
