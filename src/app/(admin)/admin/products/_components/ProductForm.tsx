@@ -8,6 +8,9 @@ import { DISCOUNT_TYPE } from "@/lib/db/types";
 import { formatVnd } from "@/lib/format";
 import { MIN_ORDER_AMOUNT } from "@/lib/pricing";
 
+import { DateTimeInput } from "../../_components/DateTimeInput";
+import { END_OF_DAY, START_OF_DAY } from "../../_lib/vietnam-time";
+
 import {
   createProductAction,
   updateProductAction,
@@ -147,30 +150,13 @@ export function ProductForm({ mode, initialValues, priceHint }: Props) {
               className={inputClasses}
             />
           </div>
-          <div>
-            <label htmlFor="discountStartsAt" className="block text-sm">
-              Bắt đầu
-            </label>
-            <input
-              id="discountStartsAt"
-              name="discountStartsAt"
-              type="datetime-local"
-              defaultValue={values.discountStartsAt}
-              className={inputClasses}
-            />
-          </div>
-          <div>
-            <label htmlFor="discountEndsAt" className="block text-sm">
-              Kết thúc
-            </label>
-            <input
-              id="discountEndsAt"
-              name="discountEndsAt"
-              type="datetime-local"
-              defaultValue={values.discountEndsAt}
-              className={inputClasses}
-            />
-          </div>
+          <DateTimeInput
+            name="discountStartsAt"
+            label="Bắt đầu"
+            defaultValue={values.discountStartsAt}
+            defaultTime={START_OF_DAY}
+          />
+          <DateTimeInput name="discountEndsAt" label="Kết thúc" defaultValue={values.discountEndsAt} defaultTime={END_OF_DAY} />
         </div>
         <p className="text-xs text-foreground/60">
           Giờ Việt Nam. Bỏ trống bắt đầu hoặc kết thúc để không giới hạn phía đó. Giá sau giảm phải từ{" "}

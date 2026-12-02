@@ -1,7 +1,9 @@
 import "server-only";
 
-import { FieldValue, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
 
+import { isAlreadyExistsError, isNotFoundError } from "@/lib/db/firestore-errors";
+import { fetchPageByCreatedAt, type Page } from "@/lib/db/pagination";
 import { PROMO_CODE_PATTERN, type PromoCodeDocument, type PromoRedemptionDocument } from "@/lib/db/types";
 import { getAdminDb } from "@/lib/firebase/admin";
 
@@ -10,8 +12,32 @@ const REDEMPTIONS_COLLECTION = "redemptions";
 
 export type PromoCode = PromoCodeDocument & { code: string };
 
+/**
+ * The terms an admin edits, with plain dates. `redemptionCount` is not here: only order creation
+ * changes it, so an edit can never reset or forge the count.
+ */
+export type PromoCodeFields = Omit<
+  PromoCodeDocument,
+  "startsAt" | "endsAt" | "redemptionCount" | "createdAt" | "updatedAt"
+> & {
+  startsAt: Date | null;
+  endsAt: Date | null;
+};
+
+function promoCodesCollection() {
+  return getAdminDb().collection(PROMO_CODES_COLLECTION);
+}
+
 function promoCodeRef(code: string) {
-  return getAdminDb().collection(PROMO_CODES_COLLECTION).doc(code);
+  return promoCodesCollection().doc(code);
+}
+
+function toStoredTerms(fields: PromoCodeFields) {
+  return {
+    ...fields,
+    startsAt: fields.startsAt ? Timestamp.fromDate(fields.startsAt) : null,
+    endsAt: fields.endsAt ? Timestamp.fromDate(fields.endsAt) : null,
+  };
 }
 
 function userRedemptionsQuery(code: string, userId: string, limit: number) {
@@ -77,4 +103,58 @@ export function recordRedemptionInTransaction(
     createdAt: FieldValue.serverTimestamp(),
   };
   tx.create(ref.collection(REDEMPTIONS_COLLECTION).doc(redemption.orderCode), data);
+}
+
+/** One page of all codes, newest first. See fetchPageByCreatedAt; the cursor is a code. */
+export async function listPromoCodes({ limit, after }: { limit: number; after: string | null }): Promise<Page<PromoCodeDocument>> {
+  const collection = promoCodesCollection();
+  return fetchPageByCreatedAt<PromoCodeDocument>(collection, collection, { limit, after });
+}
+
+/**
+ * Creates `promoCodes/{code}` with no redemptions. Never overwrites: orders and redemptions refer
+ * to the code, so a taken code returns "already_exists". The caller validates and normalizes it.
+ */
+export async function createPromoCode(code: string, fields: PromoCodeFields): Promise<"created" | "already_exists"> {
+  const data: WithFieldValue<PromoCodeDocument> = {
+    ...toStoredTerms(fields),
+    redemptionCount: 0,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+  try {
+    await promoCodeRef(code).create(data);
+    return "created";
+  } catch (error) {
+    if (isAlreadyExistsError(error)) return "already_exists";
+    throw error;
+  }
+}
+
+/**
+ * Replaces the terms of an existing code (or, with only `active`, turns it on or off). Never
+ * touches `redemptionCount`. Returns "not_found" instead of creating, also for an invalid code.
+ */
+export async function updatePromoCode(
+  code: string,
+  patch: PromoCodeFields | Pick<PromoCodeFields, "active">,
+): Promise<"updated" | "not_found"> {
+  if (!isValidPromoCode(code)) return "not_found";
+  const terms = "type" in patch ? toStoredTerms(patch) : patch;
+  try {
+    await promoCodeRef(code).update({ ...terms, updatedAt: FieldValue.serverTimestamp() });
+    return "updated";
+  } catch (error) {
+    if (isNotFoundError(error)) return "not_found";
+    throw error;
+  }
+}
+
+/** One page of a code's redemptions, newest first; the item id is the order code. */
+export async function listRedemptions(
+  code: string,
+  { limit, after }: { limit: number; after: string | null },
+): Promise<Page<PromoRedemptionDocument>> {
+  const redemptions = promoCodeRef(code).collection(REDEMPTIONS_COLLECTION);
+  return fetchPageByCreatedAt<PromoRedemptionDocument>(redemptions, redemptions, { limit, after });
 }

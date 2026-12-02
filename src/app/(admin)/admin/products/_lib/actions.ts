@@ -11,7 +11,7 @@ import { formatVnd } from "@/lib/format";
 import { MIN_ORDER_AMOUNT } from "@/lib/pricing";
 import { PRODUCTS_CACHE_TAG } from "@/lib/products";
 
-import { parseVietnamDateTime } from "./vietnam-time";
+import { endsAfterStart, parseWholeNumber, vietnamDateTimeField } from "../../_lib/form-fields";
 
 /** What the admin typed, sent back with an error so the form keeps it. */
 export type ProductFormValues = {
@@ -37,62 +37,43 @@ export type ProductFormState =
 const MAX_PRICE = 1_000_000_000;
 const MAX_SORT_ORDER = 1_000_000;
 
-// Plain digits, or digits grouped by thousands as admins type them: "199.000", "199,000", "199 000".
-// Separators must group exactly three digits, so a decimal such as "10000.5" is rejected, not read as 100005
-const PRICE_PATTERN = /^(\d+|\d{1,3}([.,\s]\d{3})+)$/;
-
 const price = z
   .string()
-  .trim()
-  .regex(PRICE_PATTERN, "Giá phải là số nguyên (VND).")
-  .transform((value) => value.replace(/[\s.,]/g, ""))
+  .transform((value, ctx) => {
+    const amount = parseWholeNumber(value);
+    if (amount === null) {
+      ctx.addIssue({ code: "custom", message: "Giá phải là số nguyên (VND)." });
+      return z.NEVER;
+    }
+    return amount;
+  })
   .pipe(
     z
-      .string()
-      .transform(Number)
-      .pipe(
-        z
-          .number()
-          .min(MIN_ORDER_AMOUNT, `Giá phải từ ${formatVnd(MIN_ORDER_AMOUNT)}.`)
-          .max(MAX_PRICE, `Giá tối đa ${formatVnd(MAX_PRICE)}.`),
-      ),
+      .number()
+      .min(MIN_ORDER_AMOUNT, `Giá phải từ ${formatVnd(MIN_ORDER_AMOUNT)}.`)
+      .max(MAX_PRICE, `Giá tối đa ${formatVnd(MAX_PRICE)}.`),
   );
-
-function bound(label: string) {
-  return z
-    .string()
-    .trim()
-    .transform((value, ctx) => {
-      if (value === "") return null;
-      const date = parseVietnamDateTime(value);
-      if (!date) {
-        ctx.addIssue({ code: "custom", message: `${label} không hợp lệ.` });
-        return z.NEVER;
-      }
-      return date;
-    });
-}
 
 const discountSchema = z
   .object({
     discountType: z.enum(["", DISCOUNT_TYPE.PERCENT, DISCOUNT_TYPE.FIXED], "Loại giảm giá không hợp lệ."),
     discountValue: z.string().trim(),
-    discountStartsAt: bound("Thời điểm bắt đầu giảm giá"),
-    discountEndsAt: bound("Thời điểm kết thúc giảm giá"),
+    discountStartsAt: vietnamDateTimeField("Thời điểm bắt đầu giảm giá"),
+    discountEndsAt: vietnamDateTimeField("Thời điểm kết thúc giảm giá", { end: true }),
   })
   .transform((input, ctx) => {
     if (input.discountType === "") return null;
 
     const isPercent = input.discountType === DISCOUNT_TYPE.PERCENT;
-    const value = PRICE_PATTERN.test(input.discountValue) ? Number(input.discountValue.replace(/[\s.,]/g, "")) : NaN;
-    if (isPercent ? !(Number.isInteger(value) && value >= 1 && value <= 99) : !(value >= 1)) {
+    const value = parseWholeNumber(input.discountValue);
+    if (value === null || (isPercent ? !(value >= 1 && value <= 99) : !(value >= 1))) {
       ctx.addIssue({
         code: "custom",
         message: isPercent ? "Phần trăm giảm phải là số nguyên từ 1 đến 99." : "Số tiền giảm phải là số nguyên dương (VND).",
       });
       return z.NEVER;
     }
-    if (input.discountStartsAt && input.discountEndsAt && input.discountEndsAt <= input.discountStartsAt) {
+    if (input.discountStartsAt && input.discountEndsAt && !endsAfterStart(input.discountStartsAt, input.discountEndsAt)) {
       ctx.addIssue({ code: "custom", message: "Thời điểm kết thúc giảm giá phải sau thời điểm bắt đầu." });
       return z.NEVER;
     }

@@ -4,6 +4,11 @@
  * result does not depend on the server's or the browser's time zone.
  */
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/** Default time of a start bound: admins usually mean "from the start of that day". */
+export const START_OF_DAY = "00:00";
+/** Default time of an end bound: "through the end of that day" (see vietnamDateTimeField). */
+export const END_OF_DAY = "23:59";
 const DATETIME_LOCAL_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
 /** The moment an admin meant by a datetime-local value, or null when it is not a real date and time. */

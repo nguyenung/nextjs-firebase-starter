@@ -221,7 +221,8 @@ describe("product discount fields", () => {
         type: "percent",
         value: 20,
         startsAt: new Date("2026-12-01T02:00:00Z"),
-        endsAt: new Date("2026-12-31T16:59:00Z"),
+        // The end bound covers its whole minute
+        endsAt: new Date("2026-12-31T16:59:59.999Z"),
       },
     }));
   });

@@ -3,7 +3,7 @@ import { formatVnd } from "@/lib/format";
 import { MIN_ORDER_AMOUNT } from "@/lib/pricing";
 
 import type { ProductFormValues } from "./actions";
-import { toVietnamDateTimeInput } from "./vietnam-time";
+import { toVietnamDateTimeInput } from "../../_lib/vietnam-time";
 
 export const PRICE_HINT = `Từ ${formatVnd(MIN_ORDER_AMOUNT)}. Có thể gõ 199000 hoặc 199.000.`;
 
