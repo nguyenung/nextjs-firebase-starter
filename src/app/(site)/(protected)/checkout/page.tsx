@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Container } from "@/components/Container";
 import { requireUser } from "@/lib/auth/guards";
 import { formatVnd } from "@/lib/format";
-import { getProductByCode } from "@/lib/products";
+import { getProduct } from "@/lib/db/product-repository";
 
 import { CheckoutButton } from "./_components/CheckoutButton";
 import { createCheckoutOrder } from "./_lib/actions";
@@ -14,8 +14,9 @@ export const instant = false;
 export default async function CheckoutPage({ searchParams }: PageProps<"/checkout">) {
   const user = await requireUser();
   const { product: productCode } = await searchParams;
-  const product = typeof productCode === "string" ? getProductByCode(productCode) : null;
-  if (!product) notFound();
+  // Read directly, not through the home page cache: only products on sale now can be bought
+  const product = typeof productCode === "string" ? await getProduct(productCode) : null;
+  if (!product?.active) notFound();
 
   return (
     <Container className="max-w-md py-16">

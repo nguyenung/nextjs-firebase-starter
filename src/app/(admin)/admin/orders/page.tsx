@@ -7,7 +7,6 @@ import { listOrders } from "@/lib/db/order-repository";
 import { getUsersByIds } from "@/lib/db/user-repository";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { adminOrderPath } from "@/lib/orders";
-import { getProductByCode } from "@/lib/products";
 
 import { Pagination } from "../_components/Pagination";
 import { PeriodSelect } from "../_components/PeriodSelect";
@@ -98,7 +97,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
                       </Link>
                     </td>
                     <td className="px-4 py-2">{user?.email ?? user?.name ?? order.userId}</td>
-                    <td className="px-4 py-2">{getProductByCode(order.productCode)?.name ?? order.productCode}</td>
+                    <td className="px-4 py-2">{order.productName ?? order.productCode}</td>
                     <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">{formatVnd(order.amount)}</td>
                     <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">{formatVnd(order.paidAmount)}</td>
                     <td className="px-4 py-2">

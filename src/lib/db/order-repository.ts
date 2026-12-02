@@ -9,7 +9,9 @@ import { getAdminDb } from "@/lib/firebase/admin";
 
 const ORDERS_COLLECTION = "orders";
 
-export type NewOrder = Pick<OrderDocument, "orderCode" | "userId" | "productCode" | "amount">;
+export type NewOrder = Pick<OrderDocument, "orderCode" | "userId" | "productCode" | "amount"> & {
+  productName: string;
+};
 
 /** Fields a payment may change; `updatedAt` is always set by the repository. */
 export type OrderPaymentPatch = Partial<Pick<OrderDocument, "paidAmount" | "status" | "paidAt" | "needsAttention">>;

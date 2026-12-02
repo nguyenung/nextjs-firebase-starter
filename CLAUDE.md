@@ -60,8 +60,9 @@ Check the code before assuming a file or script exists.
 | `pnpm test` | Vitest unit tests (`src/**/__tests__/**/*.test.ts`) |
 | `pnpm test:watch` | Vitest in watch mode |
 | `pnpm test:emulator` | Integration and Firestore rules tests (`*.emulator.test.ts`); needs `pnpm emulators` running, uses project `demo-firebase-starter-test` |
-| `pnpm build` | Production build |
+| `pnpm build` | Production build; prerendering the home page reads `products` from Firestore, so it needs the emulators (or real credentials) |
 | `pnpm emulators` | Firebase Auth + Firestore emulators (project `demo-firebase-starter`, UI on port 4000); data persists in `.firebase/emulator-data` |
+| `pnpm seed:products` | Create the sample products (`basic`, `pro`) in the emulator (emulator only); skips existing ones |
 | `pnpm seed:notifications --email <to>` | Queue sample notification jobs in the emulator (emulator only); then call `/api/cron/notifications` with `CRON_SECRET` |
 | `pnpm --filter worker test` | Worker unit tests (separate package, not part of `pnpm test`) |
 | `pnpm --filter worker typecheck` | Worker typecheck (its own `tsconfig.json`; root checks exclude `worker/`) |
@@ -79,6 +80,7 @@ Read only the ones relevant to the task:
 - `docs/conventions/folder-structure.md`: folder layout, route-private folders, file and test naming.
 - `docs/conventions/server-client.md`: `"use server"` vs `server-only`, actions, layering, repositories, transactions.
 - `docs/conventions/typescript.md`: type placement, Firestore types and DTOs, constants, zod.
+- `docs/plans/*.md`: agreed designs for upcoming tasks (e.g. `products-pricing-media.md` for 8.8–8.11).
 
 ## Working Rules
 

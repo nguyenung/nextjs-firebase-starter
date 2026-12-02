@@ -7,7 +7,6 @@ import { Container } from "@/components/Container";
 import { ORDER_STATUS } from "@/lib/db/types";
 import { formatVnd } from "@/lib/format";
 import { getOwnOrder, isPaid, orderDetailPath, paymentPath } from "@/lib/orders";
-import { getProductByCode } from "@/lib/products";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
 export const instant = false;
@@ -18,14 +17,13 @@ export default async function PaymentSuccessPage({ params }: PageProps<"/payment
   // The order's status decides, so the page cannot be reached before the payment arrives
   if (!isPaid(order.status)) redirect(paymentPath(orderCode));
 
-  const product = getProductByCode(order.productCode);
 
   return (
     <Container className="max-w-md py-16 text-center">
       <CircleCheck className="mx-auto size-12 text-green-600" aria-hidden />
       <h1 className="mt-4 text-2xl font-semibold">Thanh toán thành công</h1>
       <p className="mt-2 text-foreground/70">
-        Đơn {orderCode} ({product?.name ?? order.productCode}) đã nhận {formatVnd(order.paidAmount)}.
+        Đơn {orderCode} ({order.productName ?? order.productCode}) đã nhận {formatVnd(order.paidAmount)}.
       </p>
 
       {order.status === ORDER_STATUS.OVERPAID && (

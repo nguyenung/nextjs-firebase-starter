@@ -7,7 +7,6 @@ import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { ORDER_STATUS, type OrderDocument } from "@/lib/db/types";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { getOwnOrder, paymentPath } from "@/lib/orders";
-import { getProductByCode } from "@/lib/products";
 
 // The guard redirects signed-out visitors, so instant navigation cannot be validated here
 export const instant = false;
@@ -15,7 +14,6 @@ export const instant = false;
 export default async function OrderDetailPage({ params }: PageProps<"/account/orders/[orderCode]">) {
   const { orderCode } = await params;
   const order = await getOwnOrder(orderCode);
-  const product = getProductByCode(order.productCode);
   const remaining = Math.max(order.amount - order.paidAmount, 0);
 
   return (
@@ -38,7 +36,7 @@ export default async function OrderDetailPage({ params }: PageProps<"/account/or
         <h2 className="font-semibold">Thông tin đơn</h2>
         <dl className="mt-4 divide-y divide-foreground/10 text-sm">
           <Row label="Mã đơn" value={orderCode} />
-          <Row label="Gói" value={product?.name ?? order.productCode} />
+          <Row label="Gói" value={order.productName ?? order.productCode} />
           <Row label="Giá" value={formatVnd(order.amount)} />
           <Row label="Đã thanh toán" value={formatVnd(order.paidAmount)} />
           {remaining > 0 && <Row label="Còn thiếu" value={formatVnd(remaining)} />}

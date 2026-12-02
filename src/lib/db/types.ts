@@ -39,6 +39,12 @@ export type OrderDocument = {
   orderCode: string;
   userId: string;
   productCode: string;
+  /**
+   * The product's name when the order was created, so renaming or hiding the product later does not
+   * change past orders. Missing on orders created before products moved to Firestore (emulator data
+   * only); show `productCode` instead.
+   */
+  productName?: string;
   amount: number;
   paidAmount: number;
   status: OrderStatus;
@@ -49,6 +55,29 @@ export type OrderDocument = {
    * `status`, which stays the truth about the money.
    */
   needsAttention: boolean;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
+/** Product codes are document ids and appear in URLs: lowercase letters, digits and `-` only. */
+export const PRODUCT_CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Longest product code accepted; keeps ids and URLs short. */
+export const PRODUCT_CODE_MAX_LENGTH = 50;
+
+/**
+ * `products/{code}`: something a visitor can buy. The document id is the product code, which orders
+ * reference, so it never changes after creation. Products are never deleted: `active: false` hides
+ * one from the home page and checkout while past orders keep showing it.
+ */
+export type ProductDocument = {
+  name: string;
+  description: string;
+  /** VND, positive integer. The price of new orders only; orders keep the amount they were created with. */
+  price: number;
+  active: boolean;
+  /** Ascending order on the home page. */
+  sortOrder: number;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };

@@ -67,11 +67,24 @@ Chi tiết các quyết định nằm trong [starter-plan.md](starter-plan.md).
 - [x] **8.7 Thông báo nội bộ cho admin:** quả chuông kèm số chưa đọc, danh sách thông báo gần nhất, toast khi có tiền vào (realtime bằng client SDK, rules chỉ cho admin đọc), bấm chuông để đánh dấu đã đọc tất cả.
 - [x] **8.6 Giao dịch không khớp:** trang liệt kê, gắn giao dịch vào đơn hoặc bỏ qua kèm ghi chú.
 
+### Gói, giảm giá, mã khuyến mãi, ảnh
+
+Thiết kế chi tiết và lý do các quyết định: [plans/products-pricing-media.md](plans/products-pricing-media.md).
+
+Quyết định chung: mỗi đơn lưu lại cách tính giá lúc mua (giá gốc, giảm giá, mã, số phải trả), nên sửa gói hay mã sau đó không làm đổi đơn cũ. Giảm giá theo gói và mã khuyến mãi cộng dồn (mã áp trên giá đã giảm), mỗi đơn tối đa một mã. Số phải trả không được thấp hơn mức tối thiểu (hằng số, ví dụ 10.000đ); mã làm giá xuống dưới mức này thì bị từ chối, không giảm bớt; không có đơn 0đ.
+
+- [ ] **8.8a Gói trong DB:** collection `products` (`code` là id, không đổi; ẩn thay vì xoá), repository, trang chủ đọc có cache (`"use cache"` + tag, làm mới khi admin lưu), checkout đọc trực tiếp và kiểm tra gói đang bán, đơn lưu `productName`, script seed cho emulator.
+- [ ] **8.8b Quản lý gói:** `/admin/products`: danh sách, tạo, sửa, ẩn/hiện.
+- [ ] **8.9 Giảm giá theo gói:** `discount` (phần trăm hoặc số tiền, thời gian áp dụng), hàm `getEffectivePrice` dùng chung, hiển thị giá gạch ngang, form gói.
+- [ ] **8.10 Mã khuyến mãi:** collection `promoCodes` (giới hạn tổng lượt và lượt mỗi người, gói áp dụng, thời gian, đơn tối thiểu), nhập mã ở checkout, kiểm tra và ghi lượt dùng trong transaction lúc tạo đơn (lượt tính từ lúc tạo đơn), đơn lưu cách tính giá, `/admin/promo-codes`.
+- [ ] **8.11a Hạ tầng media:** `StorageProvider` và một adapter S3-compatible (Cloudflare R2; local dùng một bucket R2 riêng cho dev), upload thẳng từ trình duyệt bằng URL ký sẵn, collection `media` dùng chung (gói, sau này banner/slideshow).
+- [ ] **8.11b Thư viện ảnh và ảnh gói:** `/admin/media`, chọn ảnh cho gói, hiển thị ảnh gói ở trang chủ và checkout.
+
 ## 9. Cloudflare Worker
 
 - [x] **9.1 Khung worker:** `worker/` là package riêng trong pnpm workspace (thêm `packages` vào `pnpm-workspace.yaml`, exclude khỏi `tsconfig.json` ở root), `wrangler`, cron trigger gọi endpoint cron của web, unit test.
 
 ## 10. CI và deploy
 
-- [ ] **10.1 CI:** GitHub Actions chạy lint, typecheck, test và build.
+- [x] **10.1 CI:** GitHub Actions chạy lint, typecheck, test và build.
 - [ ] **10.2 Hướng dẫn deploy:** Vercel (region `sin1`), Cloudflare (`wrangler deploy`), Firestore rules và indexes (`firebase deploy --only firestore`), README hoàn chỉnh.

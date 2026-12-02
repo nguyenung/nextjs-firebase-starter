@@ -1,30 +1,30 @@
-/**
- * Products a visitor can buy. Prices live only here and are read on the server when an order is
- * created; the client sends just the product code. Replace with your own products.
- */
-export type Product = {
+import "server-only";
+
+import { cacheLife, cacheTag } from "next/cache";
+
+import { listActiveProducts } from "@/lib/db/product-repository";
+
+/** Cache tag of the home page product list; revalidate it after saving a product. */
+export const PRODUCTS_CACHE_TAG = "products";
+
+/** What the home page shows of a product: plain values, since cached output must be serializable. */
+export type StorefrontProduct = {
   code: string;
   name: string;
   description: string;
-  /** VND, positive integer. */
   price: number;
 };
 
-export const PRODUCTS: readonly Product[] = [
-  {
-    code: "basic",
-    name: "Gói cơ bản",
-    description: "Gói mẫu để thử luồng thanh toán.",
-    price: 199_000,
-  },
-  {
-    code: "pro",
-    name: "Gói nâng cao",
-    description: "Gói mẫu thứ hai, giá cao hơn.",
-    price: 499_000,
-  },
-];
+/**
+ * Products on sale for the home page, cached so the page stays prerendered: `next build` runs this
+ * against Firestore (the emulator locally and in CI). For display only; checkout reads the product
+ * directly, so a stale entry can never sell at a stale price.
+ */
+export async function listStorefrontProducts(): Promise<StorefrontProduct[]> {
+  "use cache";
+  cacheTag(PRODUCTS_CACHE_TAG);
+  cacheLife("hours");
 
-export function getProductByCode(code: string): Product | null {
-  return PRODUCTS.find((product) => product.code === code) ?? null;
+  const products = await listActiveProducts();
+  return products.map(({ code, name, description, price }) => ({ code, name, description, price }));
 }

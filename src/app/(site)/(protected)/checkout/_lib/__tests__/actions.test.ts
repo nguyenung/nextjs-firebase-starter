@@ -1,9 +1,11 @@
+import { Timestamp } from "firebase-admin/firestore";
 import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createCheckoutOrder } from "@/app/(site)/(protected)/checkout/_lib/actions";
 import { requireUser } from "@/lib/auth/guards";
 import { createOrder } from "@/lib/db/order-repository";
+import { getProduct, type Product } from "@/lib/db/product-repository";
 import { USER_ROLE } from "@/lib/db/types";
 import { generateOrderCode } from "@/lib/payments/order-code";
 
@@ -16,7 +18,15 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth/guards", () => ({ requireUser: vi.fn() }));
 vi.mock("@/lib/db/order-repository", () => ({ createOrder: vi.fn() }));
+vi.mock("@/lib/db/product-repository", () => ({ getProduct: vi.fn() }));
 vi.mock("@/lib/payments/order-code", () => ({ generateOrderCode: vi.fn() }));
+
+const now = Timestamp.now();
+const PRODUCTS: Record<string, Product> = {
+  basic: { code: "basic", name: "Gói cơ bản", description: "", price: 199_000, active: true, sortOrder: 10, createdAt: now, updatedAt: now },
+  pro: { code: "pro", name: "Gói nâng cao", description: "", price: 499_000, active: true, sortOrder: 20, createdAt: now, updatedAt: now },
+  old: { code: "old", name: "Gói cũ", description: "", price: 99_000, active: false, sortOrder: 30, createdAt: now, updatedAt: now },
+};
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -30,10 +40,11 @@ beforeEach(() => {
   // clearAllMocks keeps unused once-values queued from the previous test
   vi.mocked(generateOrderCode).mockReset().mockReturnValueOnce("DH00000001").mockReturnValueOnce("DH00000002");
   vi.mocked(createOrder).mockResolvedValue("created");
+  vi.mocked(getProduct).mockImplementation(async (code) => PRODUCTS[code] ?? null);
 });
 
 describe("createCheckoutOrder", () => {
-  it("creates a pending order priced from the product config and opens its payment page", async () => {
+  it("creates a pending order priced from the stored product and opens its payment page", async () => {
     // The form's extra fields are ignored: user and amount never come from the client
     await expect(
       createCheckoutOrder(form({ productCode: "basic", userId: "someone-else", amount: "1" })),
@@ -43,6 +54,7 @@ describe("createCheckoutOrder", () => {
       orderCode: "DH00000001",
       userId: "user-1",
       productCode: "basic",
+      productName: "Gói cơ bản",
       amount: 199_000,
     });
     expect(redirect).toHaveBeenCalledWith("/payment/DH00000001");
@@ -68,6 +80,7 @@ describe("createCheckoutOrder", () => {
 
   it.each([
     ["an unknown product", form({ productCode: "free" })],
+    ["a hidden product", form({ productCode: "old" })],
     ["no product", form({})],
   ])("rejects %s without creating an order", async (_, data) => {
     await expect(createCheckoutOrder(data)).rejects.toThrow("Unknown product");

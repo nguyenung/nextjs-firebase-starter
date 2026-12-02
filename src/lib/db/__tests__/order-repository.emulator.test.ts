@@ -14,7 +14,7 @@ import { ORDER_STATUS } from "@/lib/db/types";
 import { getServerEnv } from "@/lib/env/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 
-const newOrder = { orderCode: "DH-TEST-1", userId: "user-1", productCode: "basic", amount: 199000 };
+const newOrder = { orderCode: "DH-TEST-1", userId: "user-1", productCode: "basic", productName: "Gói cơ bản", amount: 199000 };
 
 beforeEach(async () => {
   // Wipe only the test project (vitest.emulator.config.mts), never the development data

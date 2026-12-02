@@ -65,7 +65,7 @@ beforeEach(async () => {
   await Promise.all(COLLECTIONS.map((name) => getAdminDb().recursiveDelete(getAdminDb().collection(name))));
 
   await seedUser();
-  await createOrder({ orderCode: ORDER_CODE, userId: "user-1", productCode: "basic", amount: 199_000 });
+  await createOrder({ orderCode: ORDER_CODE, userId: "user-1", productCode: "basic", productName: "Gói cơ bản", amount: 199_000 });
 });
 
 describe("processSepayTransaction on the emulator", () => {
@@ -183,7 +183,7 @@ describe("processSepayTransaction on the emulator", () => {
   });
 
   it("prefers the code SePay extracted over the memo", async () => {
-    await createOrder({ orderCode: "DH00000099", userId: "user-1", productCode: "basic", amount: 199_000 });
+    await createOrder({ orderCode: "DH00000099", userId: "user-1", productCode: "basic", productName: "Gói cơ bản", amount: 199_000 });
 
     await expect(processSepayTransaction(transfer({ code: "DH00000099" }))).resolves.toMatchObject({
       orderCode: "DH00000099",

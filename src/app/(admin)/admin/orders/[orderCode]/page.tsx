@@ -20,7 +20,6 @@ import {
 } from "@/lib/db/types";
 import { getUserById } from "@/lib/db/user-repository";
 import { formatDateTime, formatVnd } from "@/lib/format";
-import { getProductByCode } from "@/lib/products";
 
 import { NoteForm } from "./_components/NoteForm";
 import { addNote, markHandled } from "./_lib/actions";
@@ -58,7 +57,6 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
     listNotificationJobsByOrder(orderCode),
     listOrderNotes(orderCode),
   ]);
-  const product = getProductByCode(order.productCode);
   const balance = order.paidAmount - order.amount;
   const transactionsTotal = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
 
@@ -113,7 +111,7 @@ export default async function AdminOrderDetailPage({ params }: PageProps<"/admin
         </Card>
 
         <Card title="Đơn hàng">
-          <Row label="Gói" value={product ? `${product.name} (${product.code})` : order.productCode} />
+          <Row label="Gói" value={order.productName ? `${order.productName} (${order.productCode})` : order.productCode} />
           <Row label="Tạo lúc" value={formatDateTime(order.createdAt.toDate())} />
           <Row label="Cập nhật lúc" value={formatDateTime(order.updatedAt.toDate())} />
         </Card>
