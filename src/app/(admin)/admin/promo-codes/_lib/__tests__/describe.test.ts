@@ -5,8 +5,11 @@ import {
   describeConditions,
   describeDiscount,
   describeUsage,
+  filterPromoCodes,
   getPromoStatus,
+  parsePromoStatusFilter,
   PROMO_STATUS,
+  PROMO_STATUS_FILTER_ALL,
 } from "@/app/(admin)/admin/promo-codes/_lib/describe";
 import { DISCOUNT_TYPE, type PromoCodeDocument } from "@/lib/db/types";
 
@@ -57,5 +60,40 @@ describe("promo descriptions", () => {
   it("shows usage against the total limit", () => {
     expect(describeUsage({ redemptionCount: 3, maxRedemptions: 10 })).toBe("3 / 10");
     expect(describeUsage({ redemptionCount: 3, maxRedemptions: null })).toBe("3 / ∞");
+  });
+});
+
+describe("filterPromoCodes", () => {
+  const codes = [
+    { ...PROMO, code: "WELCOME10" },
+    { ...PROMO, code: "WINTER", active: false },
+    { ...PROMO, code: "SAVE50K", endsAt: at("2026-12-01T00:00:00Z") },
+    { ...PROMO, code: "LATER", startsAt: at("2027-01-01T00:00:00Z") },
+  ];
+
+  it("keeps the codes in the chosen status, with counts for every tab", () => {
+    const result = filterPromoCodes(codes, { search: "", status: PROMO_STATUS.ACTIVE, now: NOW });
+
+    expect(result.items.map((promo) => promo.code)).toEqual(["WELCOME10"]);
+    expect(result.counts).toEqual({
+      active: 1,
+      not_started: 1,
+      expired: 1,
+      exhausted: 0,
+      off: 1,
+      all: 4,
+    });
+  });
+
+  it("searches by the start of the code, in any case, and narrows the counts too", () => {
+    const result = filterPromoCodes(codes, { search: " w ", status: PROMO_STATUS_FILTER_ALL, now: NOW });
+
+    expect(result.items.map((promo) => promo.code)).toEqual(["WELCOME10", "WINTER"]);
+    expect(result.counts).toMatchObject({ all: 2, active: 1, off: 1, expired: 0 });
+  });
+
+  it("defaults to running codes for an unknown filter", () => {
+    expect(parsePromoStatusFilter("nonsense")).toBe(PROMO_STATUS.ACTIVE);
+    expect(parsePromoStatusFilter("all")).toBe(PROMO_STATUS_FILTER_ALL);
   });
 });

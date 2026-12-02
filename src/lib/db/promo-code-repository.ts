@@ -105,10 +105,14 @@ export function recordRedemptionInTransaction(
   tx.create(ref.collection(REDEMPTIONS_COLLECTION).doc(redemption.orderCode), data);
 }
 
-/** One page of all codes, newest first. See fetchPageByCreatedAt; the cursor is a code. */
-export async function listPromoCodes({ limit, after }: { limit: number; after: string | null }): Promise<Page<PromoCodeDocument>> {
-  const collection = promoCodesCollection();
-  return fetchPageByCreatedAt<PromoCodeDocument>(collection, collection, { limit, after });
+/**
+ * Every code, newest first, up to `max`. The admin list filters by status, which depends on the
+ * current time and on redemption counts (not queryable in Firestore), so it reads the codes and
+ * filters them in memory; a site has few enough codes for that.
+ */
+export async function listAllPromoCodes(max: number): Promise<PromoCode[]> {
+  const snapshot = await promoCodesCollection().orderBy("createdAt", "desc").limit(max).get();
+  return snapshot.docs.map((doc) => toPromoCode(doc.id, doc.data()));
 }
 
 /**

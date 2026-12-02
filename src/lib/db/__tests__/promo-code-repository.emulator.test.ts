@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   createPromoCode,
   getPromoCode,
-  listPromoCodes,
+  listAllPromoCodes,
   listRedemptions,
   updatePromoCode,
   type PromoCodeFields,
@@ -79,16 +79,11 @@ describe("promo code repository on the emulator", () => {
     expect((await promoCodes().get()).size).toBe(0);
   });
 
-  it("pages codes, newest first", async () => {
+  it("lists codes newest first, up to the cap", async () => {
     for (const code of ["AAA", "BBB", "CCC"]) await createPromoCode(code, FIELDS);
 
-    const first = await listPromoCodes({ limit: 2, after: null });
-    expect(first.items.map((promo) => promo.id)).toEqual(["CCC", "BBB"]);
-    expect(first.total).toBe(3);
-
-    const second = await listPromoCodes({ limit: 2, after: first.nextCursor });
-    expect(second.items.map((promo) => promo.id)).toEqual(["AAA"]);
-    expect(second.nextCursor).toBeNull();
+    await expect(listAllPromoCodes(10)).resolves.toMatchObject([{ code: "CCC" }, { code: "BBB" }, { code: "AAA" }]);
+    expect((await listAllPromoCodes(2)).map((promo) => promo.code)).toEqual(["CCC", "BBB"]);
   });
 
   it("pages a code's redemptions, newest first, keyed by order code", async () => {

@@ -77,25 +77,44 @@ export async function listOrdersByUser(userId: string, limit: number): Promise<O
 }
 
 /**
- * One page of all orders, newest first, optionally only those created since a moment.
+ * One page of orders, newest first, narrowed by any of the filters (all of them apply together).
  * See fetchPageByCreatedAt for the cursor and counts; the cursor is an order code.
+ *
+ * Each equality filter has its own `orders (field, createdAt)` indexes (both directions, for the
+ * page and for the counts). Combinations rely on Firestore merging those indexes; the emulator
+ * does not check indexes, so a combination that needs its own index only fails on a real project,
+ * with an error linking to create it.
  */
 export async function listOrders({
   limit,
   after,
   since,
+  until = null,
   needsAttention = false,
+  userId = null,
+  productCode = null,
+  promoCode = null,
 }: {
   limit: number;
   after: string | null;
+  /** Created at or after this moment. */
   since: Date | null;
-  /** Only orders an admin still has to look at; needs the `orders (needsAttention, createdAt)` indexes. */
+  /** Created before this moment. */
+  until?: Date | null;
+  /** Only orders an admin still has to look at. */
   needsAttention?: boolean;
+  userId?: string | null;
+  productCode?: string | null;
+  promoCode?: string | null;
 }): Promise<Page<OrderDocument>> {
   const orders = getAdminDb().collection(ORDERS_COLLECTION);
   let query: Query = orders;
   if (needsAttention) query = query.where("needsAttention", "==", true);
+  if (userId) query = query.where("userId", "==", userId);
+  if (productCode) query = query.where("productCode", "==", productCode);
+  if (promoCode) query = query.where("promoCode", "==", promoCode);
   if (since) query = query.where("createdAt", ">=", Timestamp.fromDate(since));
+  if (until) query = query.where("createdAt", "<", Timestamp.fromDate(until));
   return fetchPageByCreatedAt<OrderDocument>(orders, query, { limit, after });
 }
 

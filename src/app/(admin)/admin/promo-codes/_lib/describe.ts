@@ -51,3 +51,50 @@ export function describeConditions(promo: PromoCodeDocument): string[] {
 export function describeUsage(promo: Pick<PromoCodeDocument, "redemptionCount" | "maxRedemptions">): string {
   return `${promo.redemptionCount} / ${promo.maxRedemptions ?? "∞"}`;
 }
+
+/** The list's status filter: one status, or every code. */
+export const PROMO_STATUS_FILTER_ALL = "all";
+
+export type PromoStatusFilter = PromoStatus | typeof PROMO_STATUS_FILTER_ALL;
+
+/** Tabs in display order; the list opens on running codes. */
+export const PROMO_STATUS_FILTERS: { value: PromoStatusFilter; label: string }[] = [
+  { value: PROMO_STATUS.ACTIVE, label: PROMO_STATUS_LABELS[PROMO_STATUS.ACTIVE] },
+  { value: PROMO_STATUS.NOT_STARTED, label: PROMO_STATUS_LABELS[PROMO_STATUS.NOT_STARTED] },
+  { value: PROMO_STATUS.EXPIRED, label: PROMO_STATUS_LABELS[PROMO_STATUS.EXPIRED] },
+  { value: PROMO_STATUS.EXHAUSTED, label: PROMO_STATUS_LABELS[PROMO_STATUS.EXHAUSTED] },
+  { value: PROMO_STATUS.OFF, label: PROMO_STATUS_LABELS[PROMO_STATUS.OFF] },
+  { value: PROMO_STATUS_FILTER_ALL, label: "Tất cả" },
+];
+
+export const DEFAULT_PROMO_STATUS_FILTER: PromoStatusFilter = PROMO_STATUS.ACTIVE;
+
+export function parsePromoStatusFilter(value: unknown): PromoStatusFilter {
+  return PROMO_STATUS_FILTERS.find((filter) => filter.value === value)?.value ?? DEFAULT_PROMO_STATUS_FILTER;
+}
+
+/**
+ * Codes matching the search (start of the code, any case) and the status filter, in their order,
+ * plus how many match the search in each status, for the tab counts.
+ */
+export function filterPromoCodes<T extends PromoCodeDocument & { code: string }>(
+  promoCodes: T[],
+  { search, status, now }: { search: string; status: PromoStatusFilter; now: Date },
+): { items: (T & { status: PromoStatus })[]; counts: Record<PromoStatusFilter, number> } {
+  const prefix = search.trim().toUpperCase();
+  const matching = promoCodes
+    .filter((promo) => promo.code.startsWith(prefix))
+    .map((promo) => ({ ...promo, status: getPromoStatus(promo, now) }));
+
+  const counts = Object.fromEntries(PROMO_STATUS_FILTERS.map(({ value }) => [value, 0])) as Record<
+    PromoStatusFilter,
+    number
+  >;
+  for (const promo of matching) counts[promo.status] += 1;
+  counts[PROMO_STATUS_FILTER_ALL] = matching.length;
+
+  return {
+    items: status === PROMO_STATUS_FILTER_ALL ? matching : matching.filter((promo) => promo.status === status),
+    counts,
+  };
+}

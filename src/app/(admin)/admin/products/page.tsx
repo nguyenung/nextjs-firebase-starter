@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { Button, buttonClasses } from "@/components/Button";
+import { buttonClasses } from "@/components/Button";
+import { ConfirmSubmitButton } from "@/components/ConfirmSubmitButton";
 import { requireAdmin } from "@/lib/auth/guards";
 import { listProducts, type Product } from "@/lib/db/product-repository";
 import { DISCOUNT_TYPE } from "@/lib/db/types";
@@ -115,9 +116,26 @@ export default async function AdminProductsPage() {
                       <form action={setProductActiveAction}>
                         <input type="hidden" name="code" value={product.code} />
                         <input type="hidden" name="active" value={product.active ? "false" : "true"} />
-                        <Button type="submit" variant="ghost" size="sm">
-                          {product.active ? "Ẩn" : "Hiện"}
-                        </Button>
+                        {product.active ? (
+                          <ConfirmSubmitButton
+                            variant="ghost"
+                            title={`Ẩn gói ${product.name}?`}
+                            description="Gói sẽ không hiện ở trang chủ và không mua được nữa. Đơn đã tạo vẫn hiển thị đúng. Có thể hiện lại sau."
+                            confirmLabel="Ẩn gói"
+                            tone="danger"
+                          >
+                            Ẩn
+                          </ConfirmSubmitButton>
+                        ) : (
+                          <ConfirmSubmitButton
+                            variant="ghost"
+                            title={`Hiện gói ${product.name}?`}
+                            description="Gói sẽ hiện lại ở trang chủ và mua được ngay."
+                            confirmLabel="Hiện gói"
+                          >
+                            Hiện
+                          </ConfirmSubmitButton>
+                        )}
                       </form>
                     </div>
                   </td>
