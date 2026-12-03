@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { NotificationBell } from "./NotificationBell";
+import { SignOutButton } from "./SignOutButton";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Dashboard" },
@@ -51,6 +52,7 @@ export function AdminNav({ notificationsReadAt }: { notificationsReadAt: number 
           Xem trang web
           <ExternalLink className="size-3.5" aria-hidden />
         </Link>
+        <SignOutButton />
         <NotificationBell initialReadAt={notificationsReadAt} />
       </div>
     </div>
