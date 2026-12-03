@@ -1,7 +1,15 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { createPage, deletePage, getPage, isValidPageSlug, listPages, updatePage } from "@/lib/db/page-repository";
+import {
+  createPage,
+  deletePage,
+  getPage,
+  getPagesBySlugs,
+  isValidPageSlug,
+  listPages,
+  updatePage,
+} from "@/lib/db/page-repository";
 import { getServerEnv } from "@/lib/env/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 
@@ -55,5 +63,17 @@ describe("page repository on the emulator", () => {
     await expect(getPage("gioi-thieu")).resolves.toBeNull();
     await expect(deletePage("gioi-thieu")).resolves.toBe("not_found");
     await expect(deletePage("a/b")).resolves.toBe("not_found");
+  });
+
+  it("gets pages by slug, skipping invalid and missing ones", async () => {
+    await createPage("a", FIELDS);
+    await createPage("b", { ...FIELDS, published: true });
+
+    const pages = await getPagesBySlugs(["b", "missing", "a/b", "a", "b"]);
+    expect(pages.map((page) => [page.slug, page.published]).sort()).toEqual([
+      ["a", false],
+      ["b", true],
+    ]);
+    await expect(getPagesBySlugs([])).resolves.toEqual([]);
   });
 });

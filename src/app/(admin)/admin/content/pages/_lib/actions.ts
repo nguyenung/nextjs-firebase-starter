@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/auth/guards";
 import { getMediaByIds } from "@/lib/db/media-repository";
 import { createPage, deletePage, isValidPageSlug, updatePage, type PageFields } from "@/lib/db/page-repository";
 import { PAGE_SLUG_MAX_LENGTH } from "@/lib/db/types";
+import { MENUS_CACHE_TAG } from "@/lib/menus";
 import { pageCacheTag } from "@/lib/pages";
 import { MAX_RICH_TEXT_IMAGES } from "@/lib/rich-text/extensions";
 import { RICH_TEXT_ERROR, validateRichText, type RichTextError } from "@/lib/rich-text/validate";
@@ -120,6 +121,8 @@ export async function createPageAction(_previous: PageFormState, formData: FormD
 
   // A visit while the slug was free cached "no page"; expire it
   updateTag(pageCacheTag(slug.data));
+  // Menus hide items whose page is a draft or gone
+  updateTag(MENUS_CACHE_TAG);
   redirect("/admin/content/pages");
 }
 
@@ -143,6 +146,8 @@ export async function updatePageAction(_previous: PageFormState, formData: FormD
   }
 
   updateTag(pageCacheTag(values.slug));
+  // Menus hide items whose page is a draft or gone
+  updateTag(MENUS_CACHE_TAG);
   // Re-render the page, so the heading and status show what was saved
   refresh();
   return { status: "saved", values };
@@ -165,6 +170,8 @@ export async function setPagePublishedAction(formData: FormData): Promise<void> 
   }
 
   updateTag(pageCacheTag(parsed.data.slug));
+  // Menus hide items whose page is a draft or gone
+  updateTag(MENUS_CACHE_TAG);
   refresh();
 }
 
@@ -178,5 +185,7 @@ export async function deletePageAction(formData: FormData): Promise<void> {
   if ((await deletePage(slug)) === "not_found") throw new Error(`Page ${slug} not found`);
 
   updateTag(pageCacheTag(slug));
+  // Menus hide items whose page is a draft or gone
+  updateTag(MENUS_CACHE_TAG);
   refresh();
 }

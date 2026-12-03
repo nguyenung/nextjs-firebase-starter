@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Menus, the announcement bar and the home banner join here as they are built (tasks 11.4–11.6)
-const TABS = [{ href: "/admin/content/pages", label: "Trang" }] as const;
+// The announcement bar and the home banner join here as they are built (tasks 11.5–11.6)
+const TABS = [
+  { href: "/admin/content/pages", label: "Trang" },
+  { href: "/admin/content/menus", label: "Menu" },
+] as const;
 
 /** Sections of the content area, under one "Nội dung" entry in the admin nav. */
 export function ContentTabs() {

@@ -66,6 +66,23 @@ static page, menu, thanh thông báo và banner gần như site nào cũng cần
 - Header: menu ngang cạnh logo; màn hình nhỏ thu vào nút ☰. Footer: các link nằm giữa.
 - Mục trỏ tới trang chưa đăng hoặc đã xoá thì không hiện.
 
+### Triển khai (11.4)
+
+- Dữ liệu: một document `settings/menus` `{header, footer, updatedAt}`; mỗi mục `{label, type: page | url, pageSlug, url,
+  newTab}` (chỉ giữ trường của loại đã chọn). Tối đa 10 mục mỗi menu, nhãn tối đa 40 ký tự. `menu-repository` đọc
+  phòng thủ (bỏ mục sai dạng) và lưu đè cả hai menu.
+- URL chỉ nhận `http(s)://...` hoặc đường dẫn bắt đầu bằng `/` (`isAllowedMenuUrl`); không nhận `mailto:`/`tel:`, `//host`,
+  `/\host` hay khoảng trắng. Mục trang phải trỏ tới trang đang tồn tại (trang nháp được chọn, hiện khi trang được đăng).
+- Admin: tab "Menu" ở `/admin/content/menus` (thay cho `/admin/menus` dự kiến, để chung khu "Nội dung"). Hai khối đầu
+  trang / chân trang; mỗi mục có nhãn, loại, chọn trang (trang nháp ghi "(nháp)") hoặc nhập URL, "Mở tab mới", lên/xuống,
+  xoá. Một nút lưu cả hai menu (`saveMenusAction`), lỗi chỉ rõ menu và số thứ tự mục.
+- Hiển thị: `getPublicMenus()` (`"use cache"`, tag `menus`) đổi mục thành link và ẩn mục trỏ tới trang nháp/đã xoá
+  (`toMenuLinks`). Lưu menu và mọi thao tác trên trang (tạo, sửa, đăng/bỏ đăng, xoá) làm mới tag `menus`.
+- Header: link ngang cạnh logo từ `md`, dưới `md` là nút ☰ mở panel (đóng khi bấm link, Esc hoặc bấm ra ngoài); link của
+  trang hiện tại được tô đậm. `usePathname` chỉ có lúc request trên route động (`/[slug]`), nên menu nằm trong
+  `<Suspense>` với fallback là cùng danh sách link chưa tô. Footer: link ở giữa, © bên dưới.
+- Link mở tab mới có `rel="noopener noreferrer"`. Trang chủ vẫn prerender tĩnh.
+
 ## 5. Thanh thông báo (11.5)
 
 - Nội dung, link (không bắt buộc), bật/tắt, thời gian bắt đầu và kết thúc (giờ Việt Nam).

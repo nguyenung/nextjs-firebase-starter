@@ -24,6 +24,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/guards", () => ({ requireAdmin: vi.fn() }));
 // The real module is a "use cache" function; the actions only need the tag helper
 vi.mock("@/lib/pages", () => ({ pageCacheTag: (slug: string) => `page:${slug}` }));
+vi.mock("@/lib/menus", () => ({ MENUS_CACHE_TAG: "menus" }));
 vi.mock("@/lib/db/media-repository", () => ({ getMediaByIds: vi.fn() }));
 vi.mock("@/lib/db/page-repository", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/db/page-repository")>();
@@ -66,6 +67,7 @@ describe("createPageAction", () => {
       mediaIds: [],
     });
     expect(updateTag).toHaveBeenCalledWith("page:gioi-thieu");
+    expect(updateTag).toHaveBeenCalledWith("menus");
     expect(redirect).toHaveBeenCalledWith("/admin/content/pages");
   });
 
@@ -146,6 +148,7 @@ describe("updatePageAction", () => {
       mediaIds: [],
     });
     expect(updateTag).toHaveBeenCalledWith("page:gioi-thieu");
+    expect(updateTag).toHaveBeenCalledWith("menus");
     expect(refresh).toHaveBeenCalled();
   });
 
@@ -172,6 +175,7 @@ describe("setPagePublishedAction", () => {
 
     expect(updatePage).toHaveBeenCalledWith("gioi-thieu", { published });
     expect(updateTag).toHaveBeenCalledWith("page:gioi-thieu");
+    expect(updateTag).toHaveBeenCalledWith("menus");
   });
 
   it("rejects a malformed form without writing", async () => {
@@ -193,6 +197,7 @@ describe("deletePageAction", () => {
 
     expect(deletePage).toHaveBeenCalledWith("gioi-thieu");
     expect(updateTag).toHaveBeenCalledWith("page:gioi-thieu");
+    expect(updateTag).toHaveBeenCalledWith("menus");
     expect(refresh).toHaveBeenCalled();
   });
 

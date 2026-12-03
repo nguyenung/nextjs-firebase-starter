@@ -344,3 +344,33 @@ export type PageDocument = {
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
+
+export const MENU_ITEM_TYPE = {
+  /** Links to a static page by slug; shown only while that page is published. */
+  PAGE: "page",
+  /** Links to a URL: `https://...`, `http://...` or a path on this site (`/...`). */
+  URL: "url",
+} as const;
+
+export type MenuItemType = (typeof MENU_ITEM_TYPE)[keyof typeof MENU_ITEM_TYPE];
+
+export const MAX_MENU_ITEMS = 10;
+export const MENU_LABEL_MAX_LENGTH = 40;
+
+export type MenuItem = {
+  label: string;
+  type: MenuItemType;
+  /** Set for PAGE items, null otherwise. */
+  pageSlug: string | null;
+  /** Set for URL items, null otherwise. */
+  url: string | null;
+  newTab: boolean;
+};
+
+/** The site's menus, stored in the single `settings/menus` document. */
+export type SiteMenus = {
+  header: MenuItem[];
+  footer: MenuItem[];
+};
+
+export type SiteMenusDocument = SiteMenus & { updatedAt: Timestamp };

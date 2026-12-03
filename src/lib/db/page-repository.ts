@@ -30,6 +30,16 @@ export async function getPage(slug: string): Promise<Page | null> {
   return snapshot.exists ? { slug, ...(snapshot.data() as PageDocument) } : null;
 }
 
+/** The pages with these slugs that exist, in one batched read; invalid slugs are skipped. */
+export async function getPagesBySlugs(slugs: readonly string[]): Promise<Page[]> {
+  const unique = [...new Set(slugs)].filter(isValidPageSlug);
+  if (unique.length === 0) return [];
+  const collection = pagesCollection();
+  const snapshots = await getAdminDb().getAll(...unique.map((slug) => collection.doc(slug)));
+  // Only the server writes `pages`, so the stored shape is trusted
+  return snapshots.filter((doc) => doc.exists).map((doc) => ({ slug: doc.id, ...(doc.data() as PageDocument) }));
+}
+
 /** Every page, drafts included, most recently edited first: the admin list. */
 export async function listPages(): Promise<Page[]> {
   const snapshot = await pagesCollection().orderBy("updatedAt", "desc").get();

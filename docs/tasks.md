@@ -96,7 +96,7 @@ Thiết kế chi tiết và lý do các quyết định: [plans/site-content.md]
 
 - [x] **11.1 Menu tài khoản và đăng xuất ở admin:** header chỉ hiện "Hi, {tên}", bấm mở dropdown (Quản trị, Tài khoản, Đăng xuất); nút Đăng xuất cạnh "Xem trang web" trong admin.
 - [x] **11.2 Static page:** collection `pages` (slug là id, không đổi, chặn slug trùng route có sẵn), trình soạn thảo Tiptap (lưu JSON, render phía server), `/admin/pages` (tạo, sửa, đăng/ẩn, xoá), trang `/{slug}` có cache và metadata.
-- [ ] **11.3 Ảnh trong static page:** chèn ảnh từ thư viện media (lưu id ảnh, dựng URL lúc render), không xoá được ảnh trang đang dùng.
-- [ ] **11.4 Menu header và footer:** menu một cấp (link tới static page hoặc URL), `/admin/menus`, menu ngang cạnh logo (☰ trên điện thoại), link ở giữa footer, có cache.
+- [x] **11.3 Ảnh trong static page:** chèn ảnh từ thư viện media (lưu id ảnh, dựng URL lúc render), không xoá được ảnh trang đang dùng.
+- [x] **11.4 Menu header và footer:** menu một cấp (link tới static page hoặc URL), `/admin/content/menus`, menu ngang cạnh logo (☰ trên điện thoại), link ở giữa footer, có cache.
 - [ ] **11.5 Thanh thông báo:** nội dung, link, bật/tắt, thời gian hiển thị; hiện trên mọi trang công khai, khách đóng được.
 - [ ] **11.6 Banner ảnh trang chủ:** tối đa 5 slide (ảnh từ thư viện, tiêu đề, mô tả, link), tự chuyển slide, không xoá được ảnh banner đang dùng.
