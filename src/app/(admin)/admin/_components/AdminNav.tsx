@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/orders", label: "Đơn hàng" },
   { href: "/admin/products", label: "Gói" },
+  { href: "/admin/media", label: "Ảnh" },
   { href: "/admin/promo-codes", label: "Mã KM" },
   { href: "/admin/transactions", label: "Giao dịch" },
   { href: "/admin/users", label: "Người dùng" },

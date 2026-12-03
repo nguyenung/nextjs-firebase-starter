@@ -1,27 +1,16 @@
 import "server-only";
 
 import { createMedia, getMedia, isValidMediaId, newMediaId, type Media } from "@/lib/db/media-repository";
+import { IMAGE_TYPES, isImageType, MAX_ALT_LENGTH, MAX_IMAGE_BYTES, type ImageType } from "@/lib/media/image-types";
+
 import type { StorageProvider, UploadTarget } from "@/lib/storage/provider";
 
-/** Image types admins may upload, with the extension used in the object key. */
-export const IMAGE_TYPES = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/avif": "avif",
-} as const;
+export { IMAGE_TYPES, isImageType, MAX_IMAGE_BYTES, type ImageType };
 
-export type ImageType = keyof typeof IMAGE_TYPES;
-
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 /** Long enough to upload 5 MB on a slow connection, short enough that a leaked URL soon stops working. */
 export const UPLOAD_URL_TTL_SECONDS = 5 * 60;
 /** Upper bound on dimensions the browser reports; anything larger is not a real web image. */
 export const MAX_IMAGE_DIMENSION = 20_000;
-
-export function isImageType(value: string): value is ImageType {
-  return Object.hasOwn(IMAGE_TYPES, value);
-}
 
 /** Where an upload is stored: derived from the id and type, never taken from the client. */
 export function mediaKey(id: string, contentType: ImageType): string {
@@ -108,7 +97,7 @@ export async function confirmImageUpload(
     size: stored.size,
     width: validDimension(upload.width),
     height: validDimension(upload.height),
-    alt: upload.alt.trim().slice(0, 300),
+    alt: upload.alt.trim().slice(0, MAX_ALT_LENGTH),
     createdBy: upload.createdBy,
   });
   if (result === "already_exists") return { ok: false, error: UPLOAD_ERROR.ALREADY_CONFIRMED };

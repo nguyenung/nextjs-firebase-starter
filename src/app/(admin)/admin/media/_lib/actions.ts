@@ -1,9 +1,15 @@
 "use server";
 
+import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/guards";
+import { isValidMediaId, listMedia, updateMediaAlt } from "@/lib/db/media-repository";
 import { formatBytes } from "@/lib/format";
+import { deleteUnusedMedia } from "@/lib/media/delete";
+import { MAX_ALT_LENGTH } from "@/lib/media/image-types";
+import { toMediaItem } from "@/lib/media/images";
+import type { MediaItem } from "@/lib/media/types";
 import {
   confirmImageUpload,
   MAX_IMAGE_BYTES,
@@ -11,17 +17,9 @@ import {
   UPLOAD_ERROR,
   type UploadError,
 } from "@/lib/media/upload";
+import { PRODUCTS_CACHE_TAG } from "@/lib/products";
 import { getStorageProvider } from "@/lib/storage";
 import type { UploadTarget } from "@/lib/storage/provider";
-
-/** An uploaded image as the browser needs it: plain values, the URL already built. */
-export type MediaItem = {
-  id: string;
-  url: string;
-  width: number | null;
-  height: number | null;
-  alt: string;
-};
 
 export type UploadRequestResult =
   | { ok: true; id: string; target: UploadTarget }
@@ -38,7 +36,7 @@ const UPLOAD_ERROR_MESSAGES: Record<UploadError, string> = {
   [UPLOAD_ERROR.INVALID_ID]: "Yêu cầu tải lên không hợp lệ.",
 };
 
-const STORAGE_OFF = "Chưa cấu hình kho lưu trữ ảnh (STORAGE_* trong env), nên chưa tải ảnh lên được.";
+const STORAGE_OFF = "Chưa cấu hình kho lưu trữ ảnh (STORAGE_* trong env).";
 const FAILED = "Không tải ảnh lên được. Vui lòng thử lại.";
 
 const requestSchema = z.object({ contentType: z.string().max(100), size: z.number() });
@@ -86,10 +84,83 @@ export async function confirmImageUploadAction(input: z.input<typeof confirmSche
   try {
     const result = await confirmImageUpload(storage, { ...parsed.data, createdBy: admin.id });
     if (!result.ok) return { ok: false, message: UPLOAD_ERROR_MESSAGES[result.error] };
-    const { id, key, width, height, alt } = result.media;
-    return { ok: true, media: { id, url: storage.publicUrl(key), width, height, alt } };
+    return { ok: true, media: toMediaItem(result.media, storage) };
   } catch (error) {
     console.error("[admin/media] Upload confirmation failed:", error);
     return { ok: false, message: FAILED };
   }
+}
+
+/** Images per page of the picker in the product form. */
+const PICKER_PAGE_SIZE = 24;
+
+export type MediaPageResult = { items: MediaItem[]; nextCursor: string | null };
+
+/** A page of the library, newest first, for the image picker (admins only). */
+export async function listMediaAction(input: { after: string | null }): Promise<MediaPageResult> {
+  await requireAdmin();
+  const storage = getStorageProvider();
+  if (!storage) return { items: [], nextCursor: null };
+
+  const after = typeof input?.after === "string" && isValidMediaId(input.after) ? input.after : null;
+  const page = await listMedia({ limit: PICKER_PAGE_SIZE, after });
+  return { items: page.items.map((media) => toMediaItem(media, storage)), nextCursor: page.nextCursor };
+}
+
+export type MediaEditState = { status: "idle" } | { status: "saved" } | { status: "error"; message: string };
+
+const altSchema = z.object({
+  id: z.string().refine(isValidMediaId, "Ảnh không hợp lệ."),
+  alt: z.string().trim().max(MAX_ALT_LENGTH, `Mô tả tối đa ${MAX_ALT_LENGTH} ký tự.`),
+});
+
+/** Saves the alt text of an image (admins only). */
+export async function updateMediaAltAction(_previous: MediaEditState, formData: FormData): Promise<MediaEditState> {
+  await requireAdmin();
+
+  const parsed = altSchema.safeParse({ id: formData.get("id"), alt: formData.get("alt") ?? "" });
+  if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ." };
+
+  try {
+    if ((await updateMediaAlt(parsed.data.id, parsed.data.alt)) === "not_found") {
+      return { status: "error", message: "Không tìm thấy ảnh." };
+    }
+  } catch (error) {
+    console.error("[admin/media] Alt update failed:", error);
+    return { status: "error", message: "Không lưu được mô tả. Vui lòng thử lại." };
+  }
+
+  // Product images on the home page carry this alt text
+  updateTag(PRODUCTS_CACHE_TAG);
+  refresh();
+  return { status: "saved" };
+}
+
+/** Deletes an image no product uses, file included (admins only). */
+export async function deleteMediaAction(_previous: MediaEditState, formData: FormData): Promise<MediaEditState> {
+  await requireAdmin();
+  const storage = getStorageProvider();
+  if (!storage) return { status: "error", message: STORAGE_OFF };
+
+  const id = formData.get("id");
+  if (typeof id !== "string" || !isValidMediaId(id)) return { status: "error", message: "Không tìm thấy ảnh." };
+
+  try {
+    const result = await deleteUnusedMedia(storage, id);
+    if (!result.ok) {
+      return {
+        status: "error",
+        message:
+          result.reason === "in_use"
+            ? `Ảnh đang được dùng ở gói ${result.productNames.join(", ")}. Bỏ ảnh khỏi gói trước khi xoá.`
+            : "Không tìm thấy ảnh.",
+      };
+    }
+  } catch (error) {
+    console.error("[admin/media] Delete failed:", error);
+    return { status: "error", message: "Không xoá được ảnh. Vui lòng thử lại." };
+  }
+
+  refresh();
+  return { status: "saved" };
 }

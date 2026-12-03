@@ -1,6 +1,6 @@
 import "server-only";
 
-import { FieldValue, type WithFieldValue } from "firebase-admin/firestore";
+import { FieldValue, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
 
 import { isAlreadyExistsError, isNotFoundError } from "@/lib/db/firestore-errors";
 import { fetchPageByCreatedAt, type Page } from "@/lib/db/pagination";
@@ -50,6 +50,33 @@ export async function getMedia(id: string): Promise<Media | null> {
   const snapshot = await mediaCollection().doc(id).get();
   // Only the server writes `media`, so the stored shape is trusted
   return snapshot.exists ? { id, ...(snapshot.data() as MediaDocument) } : null;
+}
+
+/**
+ * The media with these ids, in the order given; missing media and invalid ids are left out, and
+ * repeated ids are read once. One batched read.
+ */
+export async function getMediaByIds(ids: readonly string[]): Promise<Media[]> {
+  const unique = [...new Set(ids)].filter(isValidMediaId);
+  if (unique.length === 0) return [];
+  const collection = mediaCollection();
+  const snapshots = await getAdminDb().getAll(...unique.map((id) => collection.doc(id)));
+  const found = new Map<string, Media>();
+  for (const snapshot of snapshots) {
+    // Only the server writes `media`, so the stored shape is trusted
+    if (snapshot.exists) found.set(snapshot.id, { id: snapshot.id, ...(snapshot.data() as MediaDocument) });
+  }
+  return unique.flatMap((id) => found.get(id) ?? []);
+}
+
+export async function getMediaInTransaction(tx: Transaction, id: string): Promise<Media | null> {
+  if (!isValidMediaId(id)) return null;
+  const snapshot = await tx.get(mediaCollection().doc(id));
+  return snapshot.exists ? { id, ...(snapshot.data() as MediaDocument) } : null;
+}
+
+export function deleteMediaInTransaction(tx: Transaction, id: string): void {
+  tx.delete(mediaCollection().doc(id));
 }
 
 /** One page of media, newest first. See fetchPageByCreatedAt; the cursor is a media id. */

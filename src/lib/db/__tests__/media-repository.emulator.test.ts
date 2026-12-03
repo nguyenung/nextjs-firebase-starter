@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   createMedia,
   getMedia,
+  getMediaByIds,
   isValidMediaId,
   listMedia,
   newMediaId,
@@ -68,5 +69,16 @@ describe("media repository on the emulator", () => {
     expect(first.total).toBe(3);
     const second = await listMedia({ limit: 2, after: first.nextCursor });
     expect(second.items.map((item) => item.id)).toEqual([ids[0]]);
+  });
+
+  it("reads several media at once, in the order asked, skipping missing and invalid ids", async () => {
+    const [a, b] = [newMediaId(), newMediaId()];
+    await createMedia(a, media(a));
+    await createMedia(b, media(b));
+
+    const found = await getMediaByIds([b, newMediaId(), "../x", a, b]);
+    expect(found.map((item) => item.id)).toEqual([b, a]);
+    expect(found[0]).toMatchObject(media(b));
+    await expect(getMediaByIds([])).resolves.toEqual([]);
   });
 });

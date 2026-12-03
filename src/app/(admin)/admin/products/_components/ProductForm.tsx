@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { Button, buttonClasses } from "@/components/Button";
-import { DISCOUNT_TYPE } from "@/lib/db/types";
+import { DISCOUNT_TYPE, MAX_PRODUCT_IMAGES } from "@/lib/db/types";
 import { formatVnd } from "@/lib/format";
+import type { MediaItem } from "@/lib/media/types";
 import { MIN_ORDER_AMOUNT } from "@/lib/pricing";
 
 import { DateTimeInput } from "../../_components/DateTimeInput";
+import { MediaPicker } from "../../_components/MediaPicker";
 import { END_OF_DAY, START_OF_DAY } from "../../_lib/vietnam-time";
 
 import {
@@ -23,11 +25,15 @@ type Props = {
   initialValues: ProductFormValues;
   /** Shown under the price, e.g. the minimum amount. */
   priceHint: string;
+  /** The product's images as stored, for the picker. */
+  initialImages: MediaItem[];
+  /** Whether storage is configured, so images can be picked and uploaded. */
+  storageEnabled: boolean;
 };
 
 const inputClasses = "mt-1 w-full rounded-md border border-foreground/20 bg-background px-3 py-2 text-sm";
 
-export function ProductForm({ mode, initialValues, priceHint }: Props) {
+export function ProductForm({ mode, initialValues, priceHint, initialImages, storageEnabled }: Props) {
   const [state, formAction, isPending] = useActionState<ProductFormState, FormData>(
     mode === "create" ? createProductAction : updateProductAction,
     { status: "idle" },
@@ -39,6 +45,8 @@ export function ProductForm({ mode, initialValues, priceHint }: Props) {
   // the value the page loaded with, and the next save would quietly write that back.
   const values = state.status === "idle" ? initialValues : state.values;
   const formKey = state.status === "idle" ? "initial" : JSON.stringify(state.values);
+  // Held here, outside the keyed form, so remounting it keeps the chosen images
+  const [images, setImages] = useState(initialImages);
 
   return (
     <form key={formKey} action={formAction} className="mt-6 max-w-xl space-y-5">
@@ -162,6 +170,22 @@ export function ProductForm({ mode, initialValues, priceHint }: Props) {
           Giờ Việt Nam. Bỏ trống bắt đầu hoặc kết thúc để không giới hạn phía đó. Giá sau giảm phải từ{" "}
           {formatVnd(MIN_ORDER_AMOUNT)}. Trang chủ cập nhật trong vài phút khi đợt giảm bắt đầu hay kết thúc.
         </p>
+      </fieldset>
+
+      <fieldset className="rounded-lg border border-foreground/15 p-4">
+        <legend className="px-1 text-sm font-medium">Ảnh</legend>
+        <p className="mb-3 text-xs text-foreground/60">
+          Tối đa {MAX_PRODUCT_IMAGES} ảnh. Trang chủ hiện tất cả, ảnh đầu tiên (ảnh đại diện) hiện trước; checkout chỉ hiện ảnh đại diện.
+        </p>
+        <MediaPicker
+          name="imageIds"
+          value={images}
+          onChange={setImages}
+          max={MAX_PRODUCT_IMAGES}
+          enabled={storageEnabled}
+        />
+        {/* Without storage no image can be shown or picked; keep the stored ones instead of clearing them */}
+        {!storageEnabled && values.imageIds.map((id) => <input key={id} type="hidden" name="imageIds" value={id} />)}
       </fieldset>
 
       <label className="flex gap-3">

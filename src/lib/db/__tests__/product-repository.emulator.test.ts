@@ -7,6 +7,7 @@ import {
   isValidProductCode,
   listActiveProducts,
   listProducts,
+  listProductsUsingMediaInTransaction,
   updateProduct,
 } from "@/lib/db/product-repository";
 import { DISCOUNT_TYPE, type ProductDocument } from "@/lib/db/types";
@@ -97,7 +98,7 @@ describe("product repository on the emulator", () => {
   });
 
   it("creates a product with server timestamps and never overwrites one", async () => {
-    const fields = { name: "Gói mới", description: "", price: 150_000, active: true, sortOrder: 30, discount: null };
+    const fields = { name: "Gói mới", description: "", price: 150_000, active: true, sortOrder: 30, discount: null, imageIds: [] };
 
     await expect(createProduct("goi-moi", fields)).resolves.toBe("created");
     await expect(createProduct("goi-moi", { ...fields, name: "Khác" })).resolves.toBe("already_exists");
@@ -137,6 +138,7 @@ describe("product repository on the emulator", () => {
       active: true,
       sortOrder: 0,
       discount: { type: DISCOUNT_TYPE.PERCENT, value: 20, startsAt, endsAt },
+      imageIds: [],
     });
 
     const stored = (await getProduct("sale"))?.discount;
@@ -160,5 +162,19 @@ describe("product repository on the emulator", () => {
 
     await expect(getProduct("kept")).resolves.toMatchObject({ active: false, discount: { value: 10_000 } });
   });
-});
 
+  it("stores images in order and finds the products using one", async () => {
+    await addProduct("basic", { name: "Basic", imageIds: ["img1", "img2"] });
+    await addProduct("pro", { name: "Pro", imageIds: ["img2"] });
+    await addProduct("plain");
+
+    await expect(updateProduct("basic", { imageIds: ["img2", "img1"] })).resolves.toBe("updated");
+    await expect(getProduct("basic")).resolves.toMatchObject({ imageIds: ["img2", "img1"] });
+
+    const using = (id: string) =>
+      getAdminDb().runTransaction(async (tx) => (await listProductsUsingMediaInTransaction(tx, id)).map((p) => p.code));
+    await expect(using("img2")).resolves.toEqual(expect.arrayContaining(["basic", "pro"]));
+    await expect(using("img1")).resolves.toEqual(["basic"]);
+    await expect(using("none")).resolves.toEqual([]);
+  });
+});

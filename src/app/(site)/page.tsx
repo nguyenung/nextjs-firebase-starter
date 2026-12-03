@@ -5,6 +5,7 @@ import { ProductPrice } from "@/components/ProductPrice";
 import { listStorefrontProducts } from "@/lib/products";
 
 import { BuyButton } from "./_components/BuyButton";
+import { ProductGallery } from "./_components/ProductGallery";
 import { SignInNotice } from "./_components/SignInNotice";
 
 export default async function HomePage() {
@@ -24,7 +25,8 @@ export default async function HomePage() {
       ) : (
         <div className="mt-10 grid gap-4 sm:grid-cols-2">
           {products.map((product) => (
-            <div key={product.code} className="flex flex-col rounded-lg border border-foreground/15 p-6">
+            <div key={product.code} className="flex flex-col overflow-hidden rounded-lg border border-foreground/15 p-6">
+              <ProductGallery images={product.images} sizes="(min-width: 640px) 50vw, 100vw" />
               <h2 className="font-medium">{product.name}</h2>
               <p className="mt-1 text-sm text-foreground/70">{product.description}</p>
               <ProductPrice listPrice={product.listPrice} price={product.price} percentOff={product.percentOff} />

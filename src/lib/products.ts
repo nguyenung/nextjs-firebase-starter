@@ -3,6 +3,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { listActiveProducts } from "@/lib/db/product-repository";
+import { getMediaItems } from "@/lib/media/images";
 import { getEffectivePrice } from "@/lib/pricing";
 
 /** Cache tag of the home page product list; revalidate it after saving a product. */
@@ -18,6 +19,8 @@ export type StorefrontProduct = {
   price: number;
   /** Set for a percentage discount in effect, for the badge. */
   percentOff: number | null;
+  /** Images in display order, cover first; empty without images (or without storage configured). */
+  images: { id: string; url: string; alt: string }[];
 };
 
 /**
@@ -33,8 +36,24 @@ export async function listStorefrontProducts(): Promise<StorefrontProduct[]> {
 
   const now = new Date();
   const products = await listActiveProducts();
+  // Every product's images in one batch; admin actions that change images or alt text expire this tag
+  const images = new Map(
+    (await getMediaItems(products.flatMap((product) => product.imageIds ?? []))).map((image) => [image.id, image]),
+  );
   return products.map((product) => {
     const { listPrice, price, percentOff } = getEffectivePrice(product, now);
-    return { code: product.code, name: product.name, description: product.description, listPrice, price, percentOff };
+    return {
+      code: product.code,
+      name: product.name,
+      description: product.description,
+      listPrice,
+      price,
+      percentOff,
+      images: (product.imageIds ?? []).flatMap((id) => {
+        const image = images.get(id);
+        // Empty alt text falls back to the product name
+        return image ? [{ id, url: image.url, alt: image.alt || product.name }] : [];
+      }),
+    };
   });
 }

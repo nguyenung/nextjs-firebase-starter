@@ -190,6 +190,22 @@ là `overpaid` nhưng không bật cờ cần xử lý; danh sách đơn của a
 - `pnpm storage:check` kiểm tra bucket thật (upload, HEAD, đọc qua URL public, xoá); không kiểm tra CORS.
 - Chưa làm: dọn file đã upload nhưng không xác nhận (cron hoặc quy tắc tự xoá của bucket).
 
+### Triển khai (8.11b)
+- `products.imageIds` (tối đa `MAX_PRODUCT_IMAGES` = 8, ảnh đầu là ảnh đại diện). Action lưu gói kiểm tra id hợp lệ,
+  không trùng và ảnh còn trong thư viện.
+- `/admin/media`: lưới ảnh 24 ảnh/trang, upload nhiều file (trình duyệt đo kích thước bằng `createImageBitmap`, gửi
+  bằng `XMLHttpRequest` để có tiến trình), sửa `alt`, xoá. Xoá chạy trong một transaction: đọc ảnh, tìm gói có
+  `imageIds` chứa ảnh (index đơn tự động), có gói dùng thì từ chối và nêu tên gói; xoá document rồi mới xoá file
+  (xoá file lỗi thì file chỉ bị bỏ lại, không làm hỏng trang).
+- Form gói: `MediaPicker` (chọn từ thư viện, upload ngay trong hộp thoại, đổi thứ tự, bỏ ảnh). Ảnh đã chọn giữ ở
+  state ngoài form nên không mất khi form remount. Chưa cấu hình `STORAGE_*` thì form giữ nguyên `imageIds` đã lưu.
+- Hiển thị bằng `next/image`. `next.config.ts` lấy `remotePatterns` từ `STORAGE_PUBLIC_BASE_URL` (đọc thẳng
+  `process.env`: ngoại lệ với quy tắc env, vì config chạy trước app; Next nạp file `.env` trước khi đọc config).
+  Trang chủ: mọi ảnh của gói, ảnh lớn 4:3 và hàng ảnh nhỏ để đổi (cache `products`; sửa `alt` hay lưu gói làm mới
+  tag). Checkout: chỉ ảnh đại diện. Danh sách gói của admin: ảnh đại diện nhỏ. `alt` trống thì dùng tên gói. Không cấu hình lưu trữ thì không có ảnh.
+- Còn có thể xảy ra (chấp nhận): admin lưu gói đúng lúc ảnh vừa bị xoá ở tab khác; trang hiển thị bỏ qua ảnh không
+  còn, lần lưu sau báo lỗi.
+
 ### Test
 - Unit test dùng `StorageProvider` giả trong bộ nhớ cho logic dùng lưu trữ (kiểm tra file, tạo `media`, chặn xoá).
 - Adapter S3 được test bằng client S3 giả lập: đúng bucket, key, URL ký sẵn.

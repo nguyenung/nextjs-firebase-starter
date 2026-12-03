@@ -73,6 +73,8 @@ export const PRODUCT_CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Longest product code accepted; keeps ids and URLs short. */
 export const PRODUCT_CODE_MAX_LENGTH = 50;
+/** Images per product; the first is the cover. */
+export const MAX_PRODUCT_IMAGES = 8;
 
 export const DISCOUNT_TYPE = {
   /** `value` is a whole percentage, 1–99, rounded down to whole VND. */
@@ -106,6 +108,8 @@ export type ProductDocument = {
   sortOrder: number;
   /** Missing on products saved before discounts existed; read it as null. */
   discount?: ProductDiscount | null;
+  /** `media` ids in display order; the first is the cover. Missing on products saved before images: read it as []. */
+  imageIds?: string[];
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
