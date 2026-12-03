@@ -18,6 +18,7 @@ export const EMPTY_PRODUCT_VALUES: ProductFormValues = {
   discountValue: "",
   discountStartsAt: "",
   discountEndsAt: "",
+  imageIds: [],
 };
 
 /** A stored product as the form shows it: plain strings, dates in Vietnam time. */
@@ -34,5 +35,6 @@ export function toFormValues(product: Product): ProductFormValues {
     discountValue: discount ? String(discount.value) : "",
     discountStartsAt: discount?.startsAt ? toVietnamDateTimeInput(discount.startsAt.toDate()) : "",
     discountEndsAt: discount?.endsAt ? toVietnamDateTimeInput(discount.endsAt.toDate()) : "",
+    imageIds: product.imageIds ?? [],
   };
 }

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { buttonClasses } from "@/components/Button";
@@ -6,6 +7,7 @@ import { requireAdmin } from "@/lib/auth/guards";
 import { listProducts, type Product } from "@/lib/db/product-repository";
 import { DISCOUNT_TYPE } from "@/lib/db/types";
 import { formatDateTime, formatVnd } from "@/lib/format";
+import { getCoverImages } from "@/lib/media/images";
 import { getEffectivePrice } from "@/lib/pricing";
 
 import { setProductActiveAction } from "./_lib/actions";
@@ -28,8 +30,11 @@ function describeDiscount(product: Product, now: Date): { amount: string; when: 
 export default async function AdminProductsPage() {
   await requireAdmin();
   const now = new Date();
-  const rows = (await listProducts()).map((product) => ({
+  const products = await listProducts();
+  const covers = await getCoverImages(products);
+  const rows = products.map((product) => ({
     product,
+    cover: covers.get(product.code),
     effective: getEffectivePrice(product, now),
     discount: describeDiscount(product, now),
   }));
@@ -55,6 +60,9 @@ export default async function AdminProductsPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-foreground/5 text-foreground/70">
               <tr>
+                <th className="w-16 px-4 py-2 font-medium">
+                  <span className="sr-only">Ảnh</span>
+                </th>
                 <th className="px-4 py-2 font-medium">Tên</th>
                 <th className="px-4 py-2 font-medium">Code</th>
                 <th className="px-4 py-2 text-right font-medium">Giá</th>
@@ -67,8 +75,13 @@ export default async function AdminProductsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-foreground/10">
-              {rows.map(({ product, effective, discount }) => (
+              {rows.map(({ product, cover, effective, discount }) => (
                 <tr key={product.code} className={product.active ? undefined : "text-foreground/60"}>
+                  <td className="px-4 py-2">
+                    <div className="relative size-10 overflow-hidden rounded bg-foreground/5">
+                      {cover && <Image src={cover.url} alt="" fill sizes="40px" className="object-cover" />}
+                    </div>
+                  </td>
                   <td className="px-4 py-2">
                     <Link href={`/admin/products/${product.code}`} className="font-medium hover:underline">
                       {product.name}

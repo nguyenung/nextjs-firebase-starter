@@ -91,4 +91,32 @@ describe("parseServerEnv", () => {
       parseServerEnv({ ...VALID, FIREBASE_CLIENT_EMAIL: secret }),
     ).toThrow(expect.objectContaining({ message: expect.not.stringContaining(secret) }));
   });
+
+  describe("media storage", () => {
+    const STORAGE = {
+      STORAGE_ENDPOINT: "https://account.r2.cloudflarestorage.com",
+      STORAGE_BUCKET: "media-dev",
+      STORAGE_ACCESS_KEY_ID: "key",
+      STORAGE_SECRET_ACCESS_KEY: "secret",
+      STORAGE_PUBLIC_BASE_URL: "https://pub-abc.r2.dev/",
+    };
+
+    it("is optional", () => {
+      expect(parseServerEnv(VALID).STORAGE_BUCKET).toBeUndefined();
+    });
+
+    it("accepts a complete config, trimming the public URL's trailing slash", () => {
+      expect(parseServerEnv({ ...VALID, ...STORAGE })).toMatchObject({
+        STORAGE_BUCKET: "media-dev",
+        STORAGE_PUBLIC_BASE_URL: "https://pub-abc.r2.dev",
+      });
+    });
+
+    it("rejects a partial config, naming what is missing", () => {
+      expect(() => parseServerEnv({ ...VALID, STORAGE_BUCKET: "media-dev" })).toThrow(
+        "STORAGE_ENDPOINT, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY, STORAGE_PUBLIC_BASE_URL",
+      );
+    });
+  });
 });
+

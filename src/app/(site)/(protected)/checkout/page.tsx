@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { notFound } from "next/navigation";
 
 import { Container } from "@/components/Container";
@@ -5,6 +6,7 @@ import { requireUser } from "@/lib/auth/guards";
 import { ProductPrice } from "@/components/ProductPrice";
 import { getEffectivePrice } from "@/lib/pricing";
 import { getProduct } from "@/lib/db/product-repository";
+import { getMediaItems } from "@/lib/media/images";
 import { normalizePromoCode } from "@/lib/pricing";
 
 import { CheckoutForm } from "./_components/CheckoutForm";
@@ -30,12 +32,27 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/checkou
   const initialPromo: PromoState = promoCode
     ? await quotePromoCode({ userId: user.id, product, promoCode, now })
     : { status: "idle" };
+  // The cover only; the home page shows the other images
+  const [cover] = await getMediaItems(product.imageIds?.slice(0, 1) ?? []);
 
   return (
     <Container className="max-w-md py-16">
       <h1 className="text-2xl font-semibold">Thanh toán</h1>
 
-      <div className="mt-6 rounded-lg border border-foreground/15 p-6">
+      <div className="mt-6 overflow-hidden rounded-lg border border-foreground/15 p-6">
+        {cover && (
+          <div className="relative -mx-6 -mt-6 mb-6 aspect-[4/3] bg-foreground/5">
+            {/* Empty alt text falls back to the product name */}
+            <Image
+              src={cover.url}
+              alt={cover.alt || product.name}
+              fill
+              sizes="448px"
+              className="object-cover"
+              loading="eager"
+            />
+          </div>
+        )}
         <h2 className="font-medium">{product.name}</h2>
         <p className="mt-1 text-sm text-foreground/70">{product.description}</p>
         <ProductPrice listPrice={listPrice} price={price} percentOff={percentOff} />

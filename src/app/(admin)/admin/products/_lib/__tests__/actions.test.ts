@@ -8,6 +8,7 @@ import {
   updateProductAction,
 } from "@/app/(admin)/admin/products/_lib/actions";
 import { requireAdmin } from "@/lib/auth/guards";
+import { getMediaByIds, type Media } from "@/lib/db/media-repository";
 import { createProduct, updateProduct } from "@/lib/db/product-repository";
 import { USER_ROLE } from "@/lib/db/types";
 
@@ -22,6 +23,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/guards", () => ({ requireAdmin: vi.fn() }));
 // The real module is a "use cache" function; the actions only need its tag
 vi.mock("@/lib/products", () => ({ PRODUCTS_CACHE_TAG: "products" }));
+vi.mock("@/lib/db/media-repository", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/media-repository")>();
+  return { isValidMediaId: actual.isValidMediaId, getMediaByIds: vi.fn() };
+});
 vi.mock("@/lib/db/product-repository", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/db/product-repository")>();
   return { isValidProductCode: actual.isValidProductCode, createProduct: vi.fn(), updateProduct: vi.fn() };
@@ -38,11 +43,15 @@ const VALID = {
   active: "on",
 };
 
-function form(fields: Record<string, string>) {
+function form(fields: Record<string, string>, imageIds: string[] = []) {
   const data = new FormData();
   for (const [key, value] of Object.entries(fields)) data.set(key, value);
+  for (const id of imageIds) data.append("imageIds", id);
   return data;
 }
+
+const IMAGE_A = "AAAAAAAAAAAAAAAAAAAA";
+const IMAGE_B = "BBBBBBBBBBBBBBBBBBBB";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -50,6 +59,8 @@ beforeEach(() => {
   vi.mocked(requireAdmin).mockResolvedValue({ id: "admin-1", email: null, name: null, role: USER_ROLE.ADMIN, notificationsReadAt: null });
   vi.mocked(createProduct).mockResolvedValue("created");
   vi.mocked(updateProduct).mockResolvedValue("updated");
+  // Every asked-for media exists
+  vi.mocked(getMediaByIds).mockImplementation(async (ids) => ids.map((id) => ({ id }) as Media));
 });
 
 describe("createProductAction", () => {
@@ -63,6 +74,7 @@ describe("createProductAction", () => {
       sortOrder: 30,
       active: true,
       discount: null,
+      imageIds: [],
     });
     expect(updateTag).toHaveBeenCalledWith("products");
     expect(redirect).toHaveBeenCalledWith("/admin/products");
@@ -139,6 +151,7 @@ describe("updateProductAction", () => {
       sortOrder: 30,
       active: true,
       discount: null,
+      imageIds: [],
     });
     expect(updateTag).toHaveBeenCalledWith("products");
     expect(refresh).toHaveBeenCalled();
@@ -273,5 +286,37 @@ describe("product discount fields", () => {
       createProductAction(IDLE, form({ ...WITH_DISCOUNT, discountType: "fixed", discountValue: "190.000" })),
     ).rejects.toThrow(RedirectError);
     expect(createProduct).toHaveBeenCalled();
+  });
+});
+
+describe("product images", () => {
+  it("saves the chosen images in their order", async () => {
+    await expect(createProductAction(IDLE, form(VALID, [IMAGE_B, IMAGE_A]))).rejects.toThrow(RedirectError);
+
+    expect(getMediaByIds).toHaveBeenCalledWith([IMAGE_B, IMAGE_A]);
+    expect(createProduct).toHaveBeenCalledWith("goi-moi", expect.objectContaining({ imageIds: [IMAGE_B, IMAGE_A] }));
+  });
+
+  it.each([
+    ["an invalid id", ["../x"], /không hợp lệ/],
+    ["the same image twice", [IMAGE_A, IMAGE_A], /hai lần/],
+    ["too many images", Array.from({ length: 9 }, (_, i) => `${"C".repeat(19)}${i}`), /tối đa 8 ảnh/],
+  ])("rejects %s and keeps the choice", async (_, imageIds, message) => {
+    await expect(updateProductAction(IDLE, form({ ...VALID, code: "basic" }, imageIds))).resolves.toMatchObject({
+      status: "error",
+      message: expect.stringMatching(message),
+      values: { imageIds },
+    });
+    expect(updateProduct).not.toHaveBeenCalled();
+  });
+
+  it("rejects an image deleted from the library meanwhile", async () => {
+    vi.mocked(getMediaByIds).mockResolvedValue([{ id: IMAGE_A } as Media]);
+
+    await expect(updateProductAction(IDLE, form({ ...VALID, code: "basic" }, [IMAGE_A, IMAGE_B]))).resolves.toMatchObject({
+      status: "error",
+      message: expect.stringMatching(/đã bị xoá/),
+    });
+    expect(updateProduct).not.toHaveBeenCalled();
   });
 });

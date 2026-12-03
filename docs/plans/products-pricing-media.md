@@ -178,6 +178,34 @@ là `overpaid` nhưng không bật cờ cần xử lý; danh sách đơn của a
   admin thấy ảnh hỏng cho tới khi xoá document `media` tương ứng.
 - Không có mạng thì không upload được; phần còn lại của app vẫn chạy với emulator.
 
+### Triển khai (8.11a)
+- Env `STORAGE_*` (endpoint, region, bucket, khoá, domain public): đặt đủ hoặc bỏ trống cả nhóm; bỏ trống thì upload tắt,
+  phần còn lại chạy bình thường (CI không cần secret). Hướng dẫn tạo bucket dev, token và CORS ở `.env.example`.
+- `src/lib/storage`: `StorageProvider` + adapter S3 (`@aws-sdk/client-s3`); URL ký sẵn ký cả `content-type` và
+  `content-length`, hết hạn sau 5 phút. Tắt checksum mặc định của SDK mới (R2 và trình duyệt không gửi được).
+- `src/lib/media/upload.ts`: xin URL (JPEG/PNG/WebP/AVIF, ≤ 5 MB, key `media/<id>.<đuôi>` do server dựng) → trình duyệt
+  `PUT` → xác nhận (`headObject`, sai loại/dung lượng thì xoá file) → tạo `media/{id}`. Kích thước ảnh do trình duyệt đo
+  (không dùng `sharp`), server chỉ kiểm tra hợp lệ.
+- Server action ở `src/app/(admin)/admin/media/_lib/actions.ts` (giao diện ở 8.11b).
+- `pnpm storage:check` kiểm tra bucket thật (upload, HEAD, đọc qua URL public, xoá); không kiểm tra CORS.
+- Chưa làm: dọn file đã upload nhưng không xác nhận (cron hoặc quy tắc tự xoá của bucket).
+
+### Triển khai (8.11b)
+- `products.imageIds` (tối đa `MAX_PRODUCT_IMAGES` = 8, ảnh đầu là ảnh đại diện). Action lưu gói kiểm tra id hợp lệ,
+  không trùng và ảnh còn trong thư viện.
+- `/admin/media`: lưới ảnh 24 ảnh/trang, upload nhiều file (trình duyệt đo kích thước bằng `createImageBitmap`, gửi
+  bằng `XMLHttpRequest` để có tiến trình), sửa `alt`, xoá. Xoá chạy trong một transaction: đọc ảnh, tìm gói có
+  `imageIds` chứa ảnh (index đơn tự động), có gói dùng thì từ chối và nêu tên gói; xoá document rồi mới xoá file
+  (xoá file lỗi thì file chỉ bị bỏ lại, không làm hỏng trang).
+- Form gói: `MediaPicker` (chọn từ thư viện, upload ngay trong hộp thoại, đổi thứ tự, bỏ ảnh). Ảnh đã chọn giữ ở
+  state ngoài form nên không mất khi form remount. Chưa cấu hình `STORAGE_*` thì form giữ nguyên `imageIds` đã lưu.
+- Hiển thị bằng `next/image`. `next.config.ts` lấy `remotePatterns` từ `STORAGE_PUBLIC_BASE_URL` (đọc thẳng
+  `process.env`: ngoại lệ với quy tắc env, vì config chạy trước app; Next nạp file `.env` trước khi đọc config).
+  Trang chủ: mọi ảnh của gói, ảnh lớn 4:3 và hàng ảnh nhỏ để đổi (cache `products`; sửa `alt` hay lưu gói làm mới
+  tag). Checkout: chỉ ảnh đại diện. Danh sách gói của admin: ảnh đại diện nhỏ. `alt` trống thì dùng tên gói. Không cấu hình lưu trữ thì không có ảnh.
+- Còn có thể xảy ra (chấp nhận): admin lưu gói đúng lúc ảnh vừa bị xoá ở tab khác; trang hiển thị bỏ qua ảnh không
+  còn, lần lưu sau báo lỗi.
+
 ### Test
 - Unit test dùng `StorageProvider` giả trong bộ nhớ cho logic dùng lưu trữ (kiểm tra file, tạo `media`, chặn xoá).
 - Adapter S3 được test bằng client S3 giả lập: đúng bucket, key, URL ký sẵn.

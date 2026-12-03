@@ -1,6 +1,6 @@
 import "server-only";
 
-import { FieldValue, Timestamp, type WithFieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
 
 import { isAlreadyExistsError, isNotFoundError } from "@/lib/db/firestore-errors";
 import {
@@ -24,6 +24,8 @@ export type ProductDiscountInput = Omit<ProductDiscount, "startsAt" | "endsAt"> 
 /** Fields an admin edits; timestamps are set by the repository and the code never changes. */
 export type ProductFields = Pick<ProductDocument, "name" | "description" | "price" | "active" | "sortOrder"> & {
   discount: ProductDiscountInput | null;
+  /** `media` ids, cover first; the caller checks they exist. */
+  imageIds: string[];
 };
 
 function toStoredDiscount(discount: ProductDiscountInput | null): ProductDiscount | null {
@@ -110,4 +112,14 @@ export async function updateProduct(code: string, patch: Partial<ProductFields>)
     if (isNotFoundError(error)) return "not_found";
     throw error;
   }
+}
+
+/**
+ * Products, hidden ones included, whose images include this media, read inside `tx` so a delete
+ * can refuse while the media is in use. Uses the automatic single-field index on `imageIds`.
+ */
+export async function listProductsUsingMediaInTransaction(tx: Transaction, mediaId: string): Promise<Product[]> {
+  const snapshot = await tx.get(productsCollection().where("imageIds", "array-contains", mediaId));
+  // Only the server writes `products`, so the stored shape is trusted
+  return snapshot.docs.map((doc) => ({ code: doc.id, ...(doc.data() as ProductDocument) }));
 }

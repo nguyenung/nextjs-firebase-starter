@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/guards";
+import { getMediaByIds, isValidMediaId } from "@/lib/db/media-repository";
 import { createProduct, isValidProductCode, updateProduct } from "@/lib/db/product-repository";
-import { DISCOUNT_TYPE } from "@/lib/db/types";
+import { DISCOUNT_TYPE, MAX_PRODUCT_IMAGES } from "@/lib/db/types";
 import { formatVnd } from "@/lib/format";
 import { MIN_ORDER_AMOUNT } from "@/lib/pricing";
 import { PRODUCTS_CACHE_TAG } from "@/lib/products";
@@ -27,6 +28,8 @@ export type ProductFormValues = {
   /** datetime-local values in Vietnam time; "" for no bound. */
   discountStartsAt: string;
   discountEndsAt: string;
+  /** Chosen `media` ids, cover first. */
+  imageIds: string[];
 };
 
 export type ProductFormState =
@@ -101,6 +104,10 @@ const fieldsSchema = z
     discountValue: z.string(),
     discountStartsAt: z.string(),
     discountEndsAt: z.string(),
+    imageIds: z
+      .array(z.string().refine(isValidMediaId, "Ảnh không hợp lệ."))
+      .max(MAX_PRODUCT_IMAGES, `Mỗi gói tối đa ${MAX_PRODUCT_IMAGES} ảnh.`)
+      .refine((ids) => new Set(ids).size === ids.length, "Một ảnh được chọn hai lần."),
   })
   .transform(({ discountType, discountValue, discountStartsAt, discountEndsAt, ...fields }, ctx) => {
     const discount = discountSchema.safeParse({ discountType, discountValue, discountStartsAt, discountEndsAt });
@@ -151,8 +158,17 @@ function readValues(formData: FormData): ProductFormValues {
     discountValue: text("discountValue"),
     discountStartsAt: text("discountStartsAt"),
     discountEndsAt: text("discountEndsAt"),
+    imageIds: formData.getAll("imageIds").filter((value) => typeof value === "string"),
   };
 }
+
+/** The chosen images must still be in the library (one could be deleted while the form is open). */
+async function missingImages(imageIds: string[]): Promise<boolean> {
+  if (imageIds.length === 0) return false;
+  return (await getMediaByIds(imageIds)).length !== imageIds.length;
+}
+
+const MISSING_IMAGES_MESSAGE = "Có ảnh đã bị xoá khỏi thư viện. Hãy bỏ ảnh đó rồi lưu lại.";
 
 function firstIssue(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Dữ liệu không hợp lệ.";
@@ -171,6 +187,7 @@ export async function createProductAction(_previous: ProductFormState, formData:
   if (!fields.success) return { status: "error", message: firstIssue(fields.error), values };
 
   try {
+    if (await missingImages(fields.data.imageIds)) return { status: "error", message: MISSING_IMAGES_MESSAGE, values };
     const result = await createProduct(code.data, fields.data);
     if (result === "already_exists") {
       return { status: "error", message: `Code "${code.data}" đã được dùng cho một gói khác.`, values };
@@ -197,6 +214,7 @@ export async function updateProductAction(_previous: ProductFormState, formData:
   if (!fields.success) return { status: "error", message: firstIssue(fields.error), values };
 
   try {
+    if (await missingImages(fields.data.imageIds)) return { status: "error", message: MISSING_IMAGES_MESSAGE, values };
     if ((await updateProduct(values.code, fields.data)) === "not_found") {
       return { status: "error", message: "Không tìm thấy gói.", values };
     }

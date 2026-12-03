@@ -78,8 +78,8 @@ Quyết định chung: mỗi đơn lưu lại cách tính giá lúc mua (giá g�
 - [x] **8.9 Giảm giá theo gói:** `discount` (phần trăm hoặc số tiền, thời gian áp dụng), hàm `getEffectivePrice` dùng chung, hiển thị giá gạch ngang, form gói.
 - [x] **8.10a Mã khuyến mãi ở checkout:** collection `promoCodes` (giới hạn tổng lượt và lượt mỗi người, gói áp dụng, thời gian, đơn tối thiểu), nhập mã ở checkout, kiểm tra và ghi lượt dùng trong transaction lúc tạo đơn (lượt tính từ lúc tạo đơn), đơn lưu mã và số tiền giảm, script seed mã mẫu cho emulator.
 - [x] **8.10b Quản lý mã khuyến mãi:** `/admin/promo-codes`: tạo, sửa, tắt mã; xem số lượt đã dùng và đơn nào đã dùng.
-- [ ] **8.11a Hạ tầng media:** `StorageProvider` và một adapter S3-compatible (Cloudflare R2; local dùng một bucket R2 riêng cho dev), upload thẳng từ trình duyệt bằng URL ký sẵn, collection `media` dùng chung (gói, sau này banner/slideshow).
-- [ ] **8.11b Thư viện ảnh và ảnh gói:** `/admin/media`, chọn ảnh cho gói, hiển thị ảnh gói ở trang chủ và checkout.
+- [x] **8.11a Hạ tầng media:** `StorageProvider` và một adapter S3-compatible (Cloudflare R2; local dùng một bucket R2 riêng cho dev), upload thẳng từ trình duyệt bằng URL ký sẵn, collection `media` dùng chung (gói, sau này banner/slideshow).
+- [x] **8.11b Thư viện ảnh và ảnh gói:** `/admin/media`, chọn ảnh cho gói, hiển thị ảnh gói ở trang chủ và checkout.
 
 ## 9. Cloudflare Worker
 
@@ -89,3 +89,14 @@ Quyết định chung: mỗi đơn lưu lại cách tính giá lúc mua (giá g�
 
 - [x] **10.1 CI:** GitHub Actions chạy lint, typecheck, test và build.
 - [ ] **10.2 Hướng dẫn deploy:** Vercel (region `sin1`), Cloudflare (`wrangler deploy`), Firestore rules và indexes (`firebase deploy --only firestore`), README hoàn chỉnh.
+
+## 11. Nội dung site
+
+Thiết kế chi tiết và lý do các quyết định: [plans/site-content.md](plans/site-content.md).
+
+- [x] **11.1 Menu tài khoản và đăng xuất ở admin:** header chỉ hiện "Hi, {tên}", bấm mở dropdown (Quản trị, Tài khoản, Đăng xuất); nút Đăng xuất cạnh "Xem trang web" trong admin.
+- [x] **11.2 Static page:** collection `pages` (slug là id, không đổi, chặn slug trùng route có sẵn), trình soạn thảo Tiptap (lưu JSON, render phía server), `/admin/pages` (tạo, sửa, đăng/ẩn, xoá), trang `/{slug}` có cache và metadata.
+- [x] **11.3 Ảnh trong static page:** chèn ảnh từ thư viện media (lưu id ảnh, dựng URL lúc render), không xoá được ảnh trang đang dùng.
+- [x] **11.4 Menu header và footer:** menu một cấp (link tới static page hoặc URL), `/admin/content/menus`, menu ngang cạnh logo (☰ trên điện thoại), link ở giữa footer, có cache.
+- [ ] **11.5 Thanh thông báo:** nội dung, link, bật/tắt, thời gian hiển thị; hiện trên mọi trang công khai, khách đóng được.
+- [ ] **11.6 Banner ảnh trang chủ:** tối đa 5 slide (ảnh từ thư viện, tiêu đề, mô tả, link), tự chuyển slide, không xoá được ảnh banner đang dùng.

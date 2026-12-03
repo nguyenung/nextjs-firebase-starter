@@ -27,7 +27,9 @@ Dự án tham chiếu: `~/Learning/ai/workshop`. Đây là nguồn ý tưởng v
 - Domain workshop (workshop, plan, registration theo workshop)
 - Brevo và cơ chế tự chuyển nhà cung cấp email khi hết quota (interface cho phép thêm lại khi cần)
 - Thư viện chart, Preline
-- CMS hay CRUD nội dung trong admin
+- CMS đầy đủ (nhiều loại nội dung, phân quyền biên tập, lịch sử phiên bản). Phần nội dung cơ bản mà site nào cũng cần
+  (static page, menu header/footer, thanh thông báo, banner trang chủ) đã được đưa vào starter: xem
+  [plans/site-content.md](plans/site-content.md)
 
 ## 3. Cấu trúc dự kiến
 

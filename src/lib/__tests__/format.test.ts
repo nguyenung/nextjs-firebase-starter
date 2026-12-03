@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDateTime, formatVnd } from "@/lib/format";
+import { formatBytes, formatDateTime, formatVnd } from "@/lib/format";
 
 describe("formatVnd", () => {
   it.each([
@@ -21,3 +21,14 @@ describe("formatDateTime", () => {
     expect(text).toContain("30/11/2026");
   });
 });
+
+describe("formatBytes", () => {
+  it.each([
+    [512, "512 B"],
+    [1536, "1,5 KB"],
+    [5 * 1024 * 1024, "5 MB"],
+  ])("formats %d bytes as %s", (bytes, expected) => {
+    expect(formatBytes(bytes)).toBe(expected);
+  });
+});
+

@@ -73,6 +73,8 @@ export const PRODUCT_CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Longest product code accepted; keeps ids and URLs short. */
 export const PRODUCT_CODE_MAX_LENGTH = 50;
+/** Images per product; the first is the cover. */
+export const MAX_PRODUCT_IMAGES = 8;
 
 export const DISCOUNT_TYPE = {
   /** `value` is a whole percentage, 1–99, rounded down to whole VND. */
@@ -106,6 +108,8 @@ export type ProductDocument = {
   sortOrder: number;
   /** Missing on products saved before discounts existed; read it as null. */
   discount?: ProductDiscount | null;
+  /** `media` ids in display order; the first is the cover. Missing on products saved before images: read it as []. */
+  imageIds?: string[];
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
@@ -146,6 +150,27 @@ export type PromoRedemptionDocument = {
   /** VND the code took off that order. */
   discount: number;
   createdAt: Timestamp;
+};
+
+/**
+ * `media/{id}`: one uploaded file, shared by every feature that shows images (products today,
+ * banners later); features store the media id, never the URL. Created only after the server has
+ * checked the uploaded object in the bucket.
+ */
+export type MediaDocument = {
+  /** Object key in the bucket, e.g. `media/<id>.webp`; the URL is built from env when read. */
+  key: string;
+  contentType: string;
+  /** Bytes. */
+  size: number;
+  /** Pixels, as measured by the admin's browser; null when it could not tell. */
+  width: number | null;
+  height: number | null;
+  /** Alternative text for screen readers and when the image fails to load. */
+  alt: string;
+  createdBy: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 };
 
 export const ADMIN_NOTIFICATION_TYPE = {
@@ -295,3 +320,57 @@ export type NotificationJobDocument = {
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
+
+/** Page slugs are document ids and the page's URL (`/{slug}`): lowercase letters, digits and `-`. */
+export const PAGE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const PAGE_SLUG_MAX_LENGTH = 80;
+
+/**
+ * `pages/{slug}`: a static page (about us, policies...). Written by admins through the Admin SDK
+ * only; the slug never changes, since menus link to pages by slug.
+ */
+export type PageDocument = {
+  title: string;
+  /** Meta description for search engines; may be empty. */
+  description: string;
+  /** Tiptap document JSON, checked by validateRichText before it is stored. A string, not a map:
+   *  nested lists could exceed Firestore's 20 levels of nesting. */
+  content: string;
+  /** Unpublished pages are drafts: their URL is a 404. */
+  published: boolean;
+  /** Library images in `content`, derived by the server on every save; blocks deleting them. Missing on
+   *  pages saved before images: read it as []. */
+  mediaIds?: string[];
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
+export const MENU_ITEM_TYPE = {
+  /** Links to a static page by slug; shown only while that page is published. */
+  PAGE: "page",
+  /** Links to a URL: `https://...`, `http://...` or a path on this site (`/...`). */
+  URL: "url",
+} as const;
+
+export type MenuItemType = (typeof MENU_ITEM_TYPE)[keyof typeof MENU_ITEM_TYPE];
+
+export const MAX_MENU_ITEMS = 10;
+export const MENU_LABEL_MAX_LENGTH = 40;
+
+export type MenuItem = {
+  label: string;
+  type: MenuItemType;
+  /** Set for PAGE items, null otherwise. */
+  pageSlug: string | null;
+  /** Set for URL items, null otherwise. */
+  url: string | null;
+  newTab: boolean;
+};
+
+/** The site's menus, stored in the single `settings/menus` document. */
+export type SiteMenus = {
+  header: MenuItem[];
+  footer: MenuItem[];
+};
+
+export type SiteMenusDocument = SiteMenus & { updatedAt: Timestamp };
