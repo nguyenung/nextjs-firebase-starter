@@ -1,14 +1,13 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import Image from "next/image";
-import { useRef, useState, useTransition, type Dispatch, type SetStateAction } from "react";
+import { useRef, type Dispatch, type SetStateAction } from "react";
 
 import { Button } from "@/components/Button";
 import type { MediaItem } from "@/lib/media/types";
 
-import { listMediaAction } from "../media/_lib/actions";
-import { ImageUploader } from "./ImageUploader";
+import { MediaLibraryDialog, type MediaLibraryDialogHandle } from "./MediaLibraryDialog";
 
 type Props = {
   /** Form field name; one hidden input per chosen image, in order. */
@@ -29,32 +28,9 @@ type Props = {
  * cover. Selection lives in the parent, so it survives the form being remounted after a save.
  */
 export function MediaPicker({ name, value, onChange, max, enabled }: Props) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [library, setLibrary] = useState<MediaItem[] | null>(null);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState(false);
-  const [loading, startLoading] = useTransition();
+  const dialogRef = useRef<MediaLibraryDialogHandle>(null);
   const selectedIds = new Set(value.map((image) => image.id));
   const full = value.length >= max;
-
-  function load(after: string | null) {
-    setLoadError(false);
-    startLoading(async () => {
-      try {
-        const page = await listMediaAction({ after });
-        setLibrary((current) => (after && current ? [...current, ...page.items] : page.items));
-        setNextCursor(page.nextCursor);
-      } catch {
-        setLoadError(true);
-      }
-    });
-  }
-
-  function open() {
-    dialogRef.current?.showModal();
-    // Reloaded on every open, so images uploaded elsewhere show up
-    load(null);
-  }
 
   function toggle(image: MediaItem) {
     onChange((current) => {
@@ -129,7 +105,7 @@ export function MediaPicker({ name, value, onChange, max, enabled }: Props) {
       )}
 
       {enabled ? (
-        <Button variant="secondary" size="sm" className="mt-3" onClick={open}>
+        <Button variant="secondary" size="sm" className="mt-3" onClick={() => dialogRef.current?.open()}>
           Chọn ảnh
         </Button>
       ) : (
@@ -138,73 +114,16 @@ export function MediaPicker({ name, value, onChange, max, enabled }: Props) {
         </p>
       )}
 
-      <dialog
+      <MediaLibraryDialog
         ref={dialogRef}
-        aria-label="Chọn ảnh"
-        className="m-auto max-h-[calc(100%-2rem)] w-[min(48rem,calc(100%-2rem))] rounded-lg border border-foreground/15 bg-background p-6 text-foreground shadow-xl backdrop:bg-black/40"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold">Chọn ảnh</h2>
-            <p className="mt-1 text-sm text-foreground/70">
-              Đã chọn {value.length}/{max}. Ảnh chọn trước hiện trước; đổi thứ tự sau khi đóng.
-            </p>
-          </div>
-          <ImageUploader
-            onUploaded={(image) => {
-              setLibrary((current) => [image, ...(current ?? [])]);
-              // A fresh upload is what the admin wants on this product, while there is room
-              add(image);
-            }}
-          />
-        </div>
-
-        {loadError && <p className="mt-4 text-sm text-red-600">Không tải được thư viện ảnh. Vui lòng thử lại.</p>}
-        {library === null || (loading && library.length === 0) ? (
-          <p className="mt-4 text-sm text-foreground/60">Đang tải...</p>
-        ) : library.length === 0 ? (
-          <p className="mt-4 text-sm text-foreground/60">Thư viện chưa có ảnh. Tải ảnh lên để bắt đầu.</p>
-        ) : (
-          <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
-            {library.map((image) => {
-              const selected = selectedIds.has(image.id);
-              return (
-                <li key={image.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggle(image)}
-                    disabled={!selected && full}
-                    aria-pressed={selected}
-                    className={`relative block aspect-square w-full overflow-hidden rounded-md border-2 bg-foreground/5 disabled:opacity-40 ${
-                      selected ? "border-foreground" : "border-transparent hover:border-foreground/30"
-                    }`}
-                  >
-                    <Image src={image.url} alt={image.alt} fill sizes="120px" className="object-cover" />
-                    {selected && (
-                      <span className="absolute top-1 right-1 rounded-full bg-foreground p-0.5 text-background">
-                        <Check className="size-3" aria-hidden />
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        <div className="mt-6 flex justify-between gap-2">
-          {nextCursor ? (
-            <Button variant="secondary" size="sm" disabled={loading} onClick={() => load(nextCursor)}>
-              {loading ? "Đang tải..." : "Xem thêm"}
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button size="sm" onClick={() => dialogRef.current?.close()}>
-            Xong
-          </Button>
-        </div>
-      </dialog>
+        title="Chọn ảnh"
+        description={`Đã chọn ${value.length}/${max}. Ảnh chọn trước hiện trước; đổi thứ tự sau khi đóng.`}
+        isSelected={(id) => selectedIds.has(id)}
+        isDisabled={() => full}
+        onPick={toggle}
+        // A fresh upload is what the admin wants on this product, while there is room
+        onUploaded={add}
+      />
     </div>
   );
 }

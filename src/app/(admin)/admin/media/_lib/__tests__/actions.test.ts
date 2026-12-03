@@ -21,8 +21,6 @@ class RedirectError extends Error {}
 
 vi.mock("next/cache", () => ({ refresh: vi.fn(), updateTag: vi.fn() }));
 vi.mock("@/lib/auth/guards", () => ({ requireAdmin: vi.fn() }));
-// The real module is a "use cache" function; the actions only need its tag
-vi.mock("@/lib/products", () => ({ PRODUCTS_CACHE_TAG: "products" }));
 vi.mock("@/lib/media/delete", () => ({ deleteUnusedMedia: vi.fn() }));
 vi.mock("@/lib/db/media-repository", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/db/media-repository")>();
@@ -168,12 +166,12 @@ describe("listMediaAction", () => {
 });
 
 describe("updateMediaAltAction", () => {
-  it("saves the trimmed text and expires the home page cache", async () => {
+  it("saves the trimmed text and expires the cache of public images", async () => {
     vi.mocked(updateMediaAlt).mockResolvedValue("updated");
 
     await expect(updateMediaAltAction(IDLE, form({ id: ID, alt: "  Ảnh gói Pro  " }))).resolves.toEqual({ status: "saved" });
     expect(updateMediaAlt).toHaveBeenCalledWith(ID, "Ảnh gói Pro");
-    expect(updateTag).toHaveBeenCalledWith("products");
+    expect(updateTag).toHaveBeenCalledWith("media");
     expect(refresh).toHaveBeenCalled();
   });
 
@@ -211,12 +209,12 @@ describe("deleteMediaAction", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("names the products still using it", async () => {
-    vi.mocked(deleteUnusedMedia).mockResolvedValue({ ok: false, reason: "in_use", productNames: ["Basic", "Pro"] });
+  it("names the products and pages still using it", async () => {
+    vi.mocked(deleteUnusedMedia).mockResolvedValue({ ok: false, reason: "in_use", usedBy: ["gói Pro", "trang Giới thiệu"] });
 
     await expect(deleteMediaAction(IDLE, form({ id: ID }))).resolves.toEqual({
       status: "error",
-      message: expect.stringContaining("Basic, Pro"),
+      message: expect.stringContaining("gói Pro, trang Giới thiệu"),
     });
   });
 

@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 
 import { requireAdmin } from "@/lib/auth/guards";
 import { getPage } from "@/lib/db/page-repository";
+import { getRichTextImages } from "@/lib/media/images";
+import { withImageSources, type RichTextDocument } from "@/lib/rich-text/extensions";
+import { getStorageProvider } from "@/lib/storage";
 
 import { PageForm } from "../_components/PageForm";
 import { toFormValues } from "../_lib/form-values";
@@ -16,6 +19,14 @@ export default async function EditContentPage({ params }: PageProps<"/admin/cont
   const { slug } = await params;
   const page = await getPage(slug);
   if (!page) notFound();
+  // Stored content has only media ids; the editor needs each image's URL to show it. Without
+  // storage there are no URLs, so the content is left as stored rather than losing its images.
+  const storageEnabled = getStorageProvider() !== null;
+  const content = storageEnabled
+    ? JSON.stringify(
+        withImageSources(JSON.parse(page.content) as RichTextDocument, await getRichTextImages(page.mediaIds ?? [])),
+      )
+    : page.content;
 
   return (
     <section className="w-full px-6 py-8">
@@ -29,7 +40,7 @@ export default async function EditContentPage({ params }: PageProps<"/admin/cont
           </Link>
         )}
       </p>
-      <PageForm mode="edit" initialValues={toFormValues(page)} />
+      <PageForm mode="edit" initialValues={{ ...toFormValues(page), content }} imagesEnabled={storageEnabled} />
     </section>
   );
 }

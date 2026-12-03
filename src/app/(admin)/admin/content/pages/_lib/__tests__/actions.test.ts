@@ -9,6 +9,7 @@ import {
   updatePageAction,
 } from "@/app/(admin)/admin/content/pages/_lib/actions";
 import { requireAdmin } from "@/lib/auth/guards";
+import { getMediaByIds, type Media } from "@/lib/db/media-repository";
 import { createPage, deletePage, updatePage } from "@/lib/db/page-repository";
 import { USER_ROLE } from "@/lib/db/types";
 
@@ -23,6 +24,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/guards", () => ({ requireAdmin: vi.fn() }));
 // The real module is a "use cache" function; the actions only need the tag helper
 vi.mock("@/lib/pages", () => ({ pageCacheTag: (slug: string) => `page:${slug}` }));
+vi.mock("@/lib/db/media-repository", () => ({ getMediaByIds: vi.fn() }));
 vi.mock("@/lib/db/page-repository", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/db/page-repository")>();
   return { isValidPageSlug: actual.isValidPageSlug, createPage: vi.fn(), updatePage: vi.fn(), deletePage: vi.fn() };
@@ -48,6 +50,8 @@ beforeEach(() => {
   vi.mocked(createPage).mockResolvedValue("created");
   vi.mocked(updatePage).mockResolvedValue("updated");
   vi.mocked(deletePage).mockResolvedValue("deleted");
+  // Every asked-for media exists
+  vi.mocked(getMediaByIds).mockImplementation(async (ids) => ids.map((id) => ({ id }) as Media));
 });
 
 describe("createPageAction", () => {
@@ -59,6 +63,7 @@ describe("createPageAction", () => {
       description: "Về chúng tôi",
       content: CONTENT,
       published: true,
+      mediaIds: [],
     });
     expect(updateTag).toHaveBeenCalledWith("page:gioi-thieu");
     expect(redirect).toHaveBeenCalledWith("/admin/content/pages");
@@ -77,7 +82,12 @@ describe("createPageAction", () => {
     ["a reserved slug", { slug: "checkout" }, /đường dẫn có sẵn/],
     ["the admin's create page slug", { slug: "new" }, /đường dẫn có sẵn/],
     ["an empty title", { title: "  " }, /Nhập tiêu đề/],
-    ["unsupported content", { content: JSON.stringify({ type: "doc", content: [{ type: "image" }] }) }, /không được hỗ trợ/],
+    ["unsupported content", { content: JSON.stringify({ type: "doc", content: [{ type: "iframe" }] }) }, /không được hỗ trợ/],
+    [
+      "an image not from the library",
+      { content: JSON.stringify({ type: "doc", content: [{ type: "image", attrs: { src: "https://evil.example/x.png" } }] }) },
+      /thư viện ảnh/,
+    ],
     [
       "a javascript link",
       {
@@ -133,6 +143,7 @@ describe("updatePageAction", () => {
       description: "Về chúng tôi",
       content: CONTENT,
       published: true,
+      mediaIds: [],
     });
     expect(updateTag).toHaveBeenCalledWith("page:gioi-thieu");
     expect(refresh).toHaveBeenCalled();
@@ -196,5 +207,32 @@ describe("deletePageAction", () => {
 
     await expect(deletePageAction(form({ slug: "gioi-thieu" }))).rejects.toThrow(RedirectError);
     expect(deletePage).not.toHaveBeenCalled();
+  });
+});
+
+describe("page images", () => {
+  const IMAGE_A = "AAAAAAAAAAAAAAAAAAAA";
+  const IMAGE_B = "BBBBBBBBBBBBBBBBBBBB";
+  const image = (mediaId: string) => ({ type: "image", attrs: { mediaId, src: `https://media.test/${mediaId}.png`, alt: "x" } });
+  const withImages = JSON.stringify({ type: "doc", content: [image(IMAGE_A), image(IMAGE_B), image(IMAGE_A)] });
+
+  it("stores the images by media id only, and lists each once", async () => {
+    await expect(updatePageAction(IDLE, form({ ...VALID, content: withImages }))).resolves.toMatchObject({ status: "saved" });
+
+    expect(getMediaByIds).toHaveBeenCalledWith([IMAGE_A, IMAGE_B]);
+    const saved = vi.mocked(updatePage).mock.calls[0][1];
+    expect(saved.mediaIds).toEqual([IMAGE_A, IMAGE_B]);
+    expect(saved.content).not.toContain("media.test");
+    expect(saved.content).toContain(`"mediaId":"${IMAGE_A}"`);
+  });
+
+  it("rejects an image deleted from the library meanwhile", async () => {
+    vi.mocked(getMediaByIds).mockResolvedValue([{ id: IMAGE_A } as Media]);
+
+    await expect(createPageAction(IDLE, form({ ...VALID, content: withImages }))).resolves.toMatchObject({
+      status: "error",
+      message: expect.stringMatching(/đã bị xoá/),
+    });
+    expect(createPage).not.toHaveBeenCalled();
   });
 });

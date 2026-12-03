@@ -13,11 +13,13 @@ import { RichTextEditor } from "./RichTextEditor";
 type Props = {
   mode: "create" | "edit";
   initialValues: PageFormValues;
+  /** Whether storage is configured, so images can be inserted. */
+  imagesEnabled: boolean;
 };
 
 const inputClasses = "mt-1 w-full rounded-md border border-foreground/20 bg-background px-3 py-2 text-sm";
 
-export function PageForm({ mode, initialValues }: Props) {
+export function PageForm({ mode, initialValues, imagesEnabled }: Props) {
   const [state, formAction, isPending] = useActionState<PageFormState, FormData>(
     mode === "create" ? createPageAction : updatePageAction,
     { status: "idle" },
@@ -105,7 +107,12 @@ export function PageForm({ mode, initialValues }: Props) {
         <span id={contentLabelId} className="block text-sm font-medium">
           Nội dung
         </span>
-        <RichTextEditor initialValue={content} onChange={setContent} labelId={contentLabelId} />
+        <RichTextEditor
+          initialValue={content}
+          onChange={setContent}
+          labelId={contentLabelId}
+          imagesEnabled={imagesEnabled}
+        />
         <input type="hidden" name="content" value={content} />
       </div>
 

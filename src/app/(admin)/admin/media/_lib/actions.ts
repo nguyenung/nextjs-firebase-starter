@@ -8,7 +8,7 @@ import { isValidMediaId, listMedia, updateMediaAlt } from "@/lib/db/media-reposi
 import { formatBytes } from "@/lib/format";
 import { deleteUnusedMedia } from "@/lib/media/delete";
 import { MAX_ALT_LENGTH } from "@/lib/media/image-types";
-import { toMediaItem } from "@/lib/media/images";
+import { MEDIA_CACHE_TAG, toMediaItem } from "@/lib/media/images";
 import type { MediaItem } from "@/lib/media/types";
 import {
   confirmImageUpload,
@@ -17,7 +17,6 @@ import {
   UPLOAD_ERROR,
   type UploadError,
 } from "@/lib/media/upload";
-import { PRODUCTS_CACHE_TAG } from "@/lib/products";
 import { getStorageProvider } from "@/lib/storage";
 import type { UploadTarget } from "@/lib/storage/provider";
 
@@ -130,8 +129,8 @@ export async function updateMediaAltAction(_previous: MediaEditState, formData: 
     return { status: "error", message: "Không lưu được mô tả. Vui lòng thử lại." };
   }
 
-  // Product images on the home page carry this alt text
-  updateTag(PRODUCTS_CACHE_TAG);
+  // Product and page images on the public site carry this alt text
+  updateTag(MEDIA_CACHE_TAG);
   refresh();
   return { status: "saved" };
 }
@@ -152,7 +151,7 @@ export async function deleteMediaAction(_previous: MediaEditState, formData: For
         status: "error",
         message:
           result.reason === "in_use"
-            ? `Ảnh đang được dùng ở gói ${result.productNames.join(", ")}. Bỏ ảnh khỏi gói trước khi xoá.`
+            ? `Ảnh đang được dùng ở ${result.usedBy.join(", ")}. Bỏ ảnh khỏi những nơi này trước khi xoá.`
             : "Không tìm thấy ảnh.",
       };
     }

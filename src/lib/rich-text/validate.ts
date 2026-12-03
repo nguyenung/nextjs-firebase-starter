@@ -1,10 +1,12 @@
 import { getSchema } from "@tiptap/core";
 import { Node } from "@tiptap/pm/model";
 
+import { isMediaIdFormat } from "@/lib/media/image-types";
 import {
   ALLOWED_HEADING_LEVELS,
   isAllowedLinkHref,
   MAX_RICH_TEXT_BYTES,
+  MAX_RICH_TEXT_IMAGES,
   RICH_TEXT_EXTENSIONS,
   type RichTextDocument,
 } from "@/lib/rich-text/extensions";
@@ -19,34 +21,60 @@ export const RICH_TEXT_ERROR = {
   UNSUPPORTED: "unsupported",
   /** A link to something other than isAllowedLinkHref accepts. */
   LINK: "link",
+  /** An image that is not from the media library (no valid `mediaId`). */
+  IMAGE: "image",
+  /** More than MAX_RICH_TEXT_IMAGES images. */
+  TOO_MANY_IMAGES: "too_many_images",
 } as const;
 
 export type RichTextError = (typeof RICH_TEXT_ERROR)[keyof typeof RICH_TEXT_ERROR];
 
-export type RichTextResult = { ok: true; doc: RichTextDocument; json: string } | { ok: false; error: RichTextError };
+export type RichTextResult =
+  | {
+      ok: true;
+      doc: RichTextDocument;
+      json: string;
+      /** Library images the document shows, each once, in order of appearance. */
+      mediaIds: string[];
+    }
+  | { ok: false; error: RichTextError };
 
-class LinkError extends Error {}
+class ContentError extends Error {
+  constructor(readonly error: RichTextError) {
+    super(error);
+  }
+}
 
-/** Drops every link attribute but `href` and checks it; the editor may send target, rel or class. */
-function normalizeLinks(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(normalizeLinks);
+/**
+ * Keeps only what is stored of links and images: a link's `href` (the editor may send target,
+ * rel or class) and an image's `mediaId` (never its URL: that is built from the library when the
+ * page renders). Checks both and collects the image ids.
+ */
+function normalize(value: unknown, mediaIds: string[]): unknown {
+  if (Array.isArray(value)) return value.map((item) => normalize(item, mediaIds));
   if (!value || typeof value !== "object") return value;
   const node = { ...(value as Record<string, unknown>) };
+  if (node.type === "image") {
+    const mediaId = (node.attrs as { mediaId?: unknown } | undefined)?.mediaId;
+    if (typeof mediaId !== "string" || !isMediaIdFormat(mediaId)) throw new ContentError(RICH_TEXT_ERROR.IMAGE);
+    mediaIds.push(mediaId);
+    node.attrs = { mediaId };
+  }
   if (Array.isArray(node.marks)) {
     node.marks = node.marks.map((mark) => {
       if (!mark || typeof mark !== "object" || (mark as { type?: unknown }).type !== "link") return mark;
       const href = (mark as { attrs?: { href?: unknown } }).attrs?.href;
-      if (typeof href !== "string" || !isAllowedLinkHref(href.trim())) throw new LinkError();
+      if (typeof href !== "string" || !isAllowedLinkHref(href.trim())) throw new ContentError(RICH_TEXT_ERROR.LINK);
       return { type: "link", attrs: { href: href.trim() } };
     });
   }
-  if (Array.isArray(node.content)) node.content = node.content.map(normalizeLinks);
+  if (Array.isArray(node.content)) node.content = node.content.map((child) => normalize(child, mediaIds));
   return node;
 }
 
 /**
  * Checks rich text sent by a client before it is stored: it must be a document the allowed
- * formatting can build, with safe links only. Returns the normalized document (attributes
+ * formatting can build, with safe links and library images only. Returns the normalized document (attributes
  * outside the schema dropped) and its JSON, which is what gets stored.
  */
 export function validateRichText(json: string): RichTextResult {
@@ -63,7 +91,9 @@ export function validateRichText(json: string): RichTextResult {
   }
 
   try {
-    const node = Node.fromJSON(schema, normalizeLinks(parsed));
+    const mediaIds: string[] = [];
+    const node = Node.fromJSON(schema, normalize(parsed, mediaIds));
+    if (mediaIds.length > MAX_RICH_TEXT_IMAGES) return { ok: false, error: RICH_TEXT_ERROR.TOO_MANY_IMAGES };
     // fromJSON accepts content the schema's rules forbid (e.g. a list item outside a list); check() does not
     node.check();
     // The schema does not validate attribute values; the renderer would show any level as h2
@@ -73,9 +103,9 @@ export function validateRichText(json: string): RichTextResult {
     });
     if (!headingsOk) return { ok: false, error: RICH_TEXT_ERROR.UNSUPPORTED };
     const doc = node.toJSON() as RichTextDocument;
-    return { ok: true, doc, json: JSON.stringify(doc) };
+    return { ok: true, doc, json: JSON.stringify(doc), mediaIds: [...new Set(mediaIds)] };
   } catch (error) {
-    return { ok: false, error: error instanceof LinkError ? RICH_TEXT_ERROR.LINK : RICH_TEXT_ERROR.UNSUPPORTED };
+    return { ok: false, error: error instanceof ContentError ? error.error : RICH_TEXT_ERROR.UNSUPPORTED };
   }
 }
 

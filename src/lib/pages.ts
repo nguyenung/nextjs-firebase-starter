@@ -3,7 +3,8 @@ import "server-only";
 import { cacheTag } from "next/cache";
 
 import { getPage, isValidPageSlug } from "@/lib/db/page-repository";
-import type { RichTextDocument } from "@/lib/rich-text/extensions";
+import { getRichTextImages, MEDIA_CACHE_TAG } from "@/lib/media/images";
+import type { RichTextDocument, RichTextImage } from "@/lib/rich-text/extensions";
 
 /** Cache tag of one published page; expire it after saving or deleting that page. */
 export function pageCacheTag(slug: string): string {
@@ -16,6 +17,8 @@ export type PublishedPage = {
   title: string;
   description: string;
   content: RichTextDocument;
+  /** The library images the content shows, by media id. */
+  images: Record<string, RichTextImage>;
 };
 
 /**
@@ -24,11 +27,17 @@ export type PublishedPage = {
  */
 export async function getPublishedPage(slug: string): Promise<PublishedPage | null> {
   "use cache";
-  cacheTag(pageCacheTag(slug));
+  cacheTag(pageCacheTag(slug), MEDIA_CACHE_TAG);
 
   if (!isValidPageSlug(slug)) return null;
   const page = await getPage(slug);
   if (!page?.published) return null;
   // Stored only after validateRichText, so it parses to a checked document
-  return { slug, title: page.title, description: page.description, content: JSON.parse(page.content) as RichTextDocument };
+  return {
+    slug,
+    title: page.title,
+    description: page.description,
+    content: JSON.parse(page.content) as RichTextDocument,
+    images: await getRichTextImages(page.mediaIds ?? []),
+  };
 }

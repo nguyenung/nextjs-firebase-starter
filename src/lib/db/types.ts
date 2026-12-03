@@ -338,6 +338,9 @@ export type PageDocument = {
   content: string;
   /** Unpublished pages are drafts: their URL is a 404. */
   published: boolean;
+  /** Library images in `content`, derived by the server on every save; blocks deleting them. Missing on
+   *  pages saved before images: read it as []. */
+  mediaIds?: string[];
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };

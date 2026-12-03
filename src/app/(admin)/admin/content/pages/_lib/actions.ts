@@ -5,9 +5,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth/guards";
-import { createPage, deletePage, isValidPageSlug, updatePage } from "@/lib/db/page-repository";
+import { getMediaByIds } from "@/lib/db/media-repository";
+import { createPage, deletePage, isValidPageSlug, updatePage, type PageFields } from "@/lib/db/page-repository";
 import { PAGE_SLUG_MAX_LENGTH } from "@/lib/db/types";
 import { pageCacheTag } from "@/lib/pages";
+import { MAX_RICH_TEXT_IMAGES } from "@/lib/rich-text/extensions";
 import { RICH_TEXT_ERROR, validateRichText, type RichTextError } from "@/lib/rich-text/validate";
 
 import { RESERVED_PAGE_SLUGS } from "./slug";
@@ -32,6 +34,8 @@ const RICH_TEXT_MESSAGES: Record<RichTextError, string> = {
   [RICH_TEXT_ERROR.TOO_LARGE]: "Nội dung quá dài.",
   [RICH_TEXT_ERROR.UNSUPPORTED]: "Nội dung có định dạng không được hỗ trợ.",
   [RICH_TEXT_ERROR.LINK]: "Link chỉ được là http(s)://, mailto:, tel: hoặc đường dẫn bắt đầu bằng /.",
+  [RICH_TEXT_ERROR.IMAGE]: "Ảnh trong nội dung phải được chọn từ thư viện ảnh (nút Ảnh trên thanh công cụ).",
+  [RICH_TEXT_ERROR.TOO_MANY_IMAGES]: `Mỗi trang tối đa ${MAX_RICH_TEXT_IMAGES} ảnh.`,
 };
 
 const slugSchema = z
@@ -53,10 +57,24 @@ const fieldsSchema = z.object({
       return z.NEVER;
     }
     // The normalized document is stored, never the client's JSON as sent
-    return result.json;
+    return { json: result.json, mediaIds: result.mediaIds };
   }),
   published: z.boolean(),
 });
+
+const MISSING_IMAGES_MESSAGE = "Có ảnh đã bị xoá khỏi thư viện. Hãy bỏ ảnh đó khỏi nội dung rồi lưu lại.";
+
+/**
+ * The fields to store, or an error message: the content's images must still be in the library
+ * (one could be deleted while the editor is open).
+ */
+async function toPageFields(data: z.output<typeof fieldsSchema>): Promise<PageFields | string> {
+  const { content, ...rest } = data;
+  if (content.mediaIds.length > 0 && (await getMediaByIds(content.mediaIds)).length !== content.mediaIds.length) {
+    return MISSING_IMAGES_MESSAGE;
+  }
+  return { ...rest, content: content.json, mediaIds: content.mediaIds };
+}
 
 function readValues(formData: FormData): PageFormValues {
   const text = (name: string) => {
@@ -90,7 +108,9 @@ export async function createPageAction(_previous: PageFormState, formData: FormD
   if (!fields.success) return { status: "error", message: firstIssue(fields.error), values };
 
   try {
-    if ((await createPage(slug.data, fields.data)) === "already_exists") {
+    const page = await toPageFields(fields.data);
+    if (typeof page === "string") return { status: "error", message: page, values };
+    if ((await createPage(slug.data, page)) === "already_exists") {
       return { status: "error", message: `Slug "${slug.data}" đã được dùng cho một trang khác.`, values };
     }
   } catch (error) {
@@ -112,7 +132,9 @@ export async function updatePageAction(_previous: PageFormState, formData: FormD
   if (!fields.success) return { status: "error", message: firstIssue(fields.error), values };
 
   try {
-    if ((await updatePage(values.slug, fields.data)) === "not_found") {
+    const page = await toPageFields(fields.data);
+    if (typeof page === "string") return { status: "error", message: page, values };
+    if ((await updatePage(values.slug, page)) === "not_found") {
       return { status: "error", message: "Không tìm thấy trang.", values };
     }
   } catch (error) {
@@ -123,7 +145,7 @@ export async function updatePageAction(_previous: PageFormState, formData: FormD
   updateTag(pageCacheTag(values.slug));
   // Re-render the page, so the heading and status show what was saved
   refresh();
-  return { status: "saved", values: { ...values, content: fields.data.content } };
+  return { status: "saved", values };
 }
 
 const publishedSchema = z.object({

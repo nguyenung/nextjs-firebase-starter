@@ -26,7 +26,7 @@ async function StaticPage({ params }: Pick<PageProps<"/[slug]">, "params">) {
   return (
     <article>
       <h1 className="text-3xl font-semibold">{page.title}</h1>
-      <RichText doc={page.content} className="mt-8" />
+      <RichText doc={page.content} images={page.images} className="mt-8" />
     </article>
   );
 }

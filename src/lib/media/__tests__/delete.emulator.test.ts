@@ -38,12 +38,21 @@ async function addProduct(code: string, name: string, imageIds: string[]) {
     .set({ name, description: "", price: 100_000, active: false, sortOrder: 0, imageIds, createdAt: now, updatedAt: now });
 }
 
+async function addPage(slug: string, title: string, mediaIds: string[]) {
+  const now = Timestamp.now();
+  await getAdminDb()
+    .collection("pages")
+    .doc(slug)
+    .set({ title, description: "", content: '{"type":"doc"}', published: false, mediaIds, createdAt: now, updatedAt: now });
+}
+
 beforeEach(async () => {
   // Wipe only the test project (vitest.emulator.config.mts), never the development data
   const projectId = getServerEnv().FIREBASE_PROJECT_ID;
   if (!projectId.endsWith("-test")) throw new Error(`Refusing to clear project "${projectId}"`);
   await getAdminDb().recursiveDelete(getAdminDb().collection("media"));
   await getAdminDb().recursiveDelete(getAdminDb().collection("products"));
+  await getAdminDb().recursiveDelete(getAdminDb().collection("pages"));
 });
 
 describe("deleteUnusedMedia on the emulator", () => {
@@ -58,18 +67,31 @@ describe("deleteUnusedMedia on the emulator", () => {
     expect(storage.deleteObject).toHaveBeenCalledWith(`media/${id}.webp`);
   });
 
-  it("refuses while a product uses it, hidden products included, and names them", async () => {
+  it("refuses while a product or a page uses it, hidden products and drafts included, and names them", async () => {
     const storage = memoryStorage();
     const id = await addMedia();
     await addProduct("basic", "Basic", [id]);
     await addProduct("pro", "Pro", ["other", id]);
+    await addPage("gioi-thieu", "Giới thiệu", [id]);
 
     const result = await deleteUnusedMedia(storage, id);
 
     expect(result).toMatchObject({ ok: false, reason: "in_use" });
-    expect(result.ok === false && result.reason === "in_use" && [...result.productNames].sort()).toEqual(["Basic", "Pro"]);
+    expect(result.ok === false && result.reason === "in_use" && [...result.usedBy].sort()).toEqual([
+      "gói Basic",
+      "gói Pro",
+      "trang Giới thiệu",
+    ]);
     await expect(getMedia(id)).resolves.not.toBeNull();
     expect(storage.deleteObject).not.toHaveBeenCalled();
+  });
+
+  it("refuses while only a draft page uses it", async () => {
+    const id = await addMedia();
+    await addPage("nhap", "Nháp", [id]);
+
+    await expect(deleteUnusedMedia(memoryStorage(), id)).resolves.toEqual({ ok: false, reason: "in_use", usedBy: ["trang Nháp"] });
+    await expect(getMedia(id)).resolves.not.toBeNull();
   });
 
   it("reports missing media", async () => {

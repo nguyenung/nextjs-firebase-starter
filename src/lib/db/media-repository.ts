@@ -6,10 +6,9 @@ import { isAlreadyExistsError, isNotFoundError } from "@/lib/db/firestore-errors
 import { fetchPageByCreatedAt, type Page } from "@/lib/db/pagination";
 import type { MediaDocument } from "@/lib/db/types";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { isMediaIdFormat } from "@/lib/media/image-types";
 
 const MEDIA_COLLECTION = "media";
-// Firestore auto ids: 20 letters and digits
-const MEDIA_ID_PATTERN = /^[A-Za-z0-9]{20}$/;
 
 export type Media = MediaDocument & { id: string };
 
@@ -20,7 +19,7 @@ function mediaCollection() {
 }
 
 export function isValidMediaId(id: string): boolean {
-  return MEDIA_ID_PATTERN.test(id);
+  return isMediaIdFormat(id);
 }
 
 /** A fresh id for an upload, reserved before the file exists (no document is written yet). */

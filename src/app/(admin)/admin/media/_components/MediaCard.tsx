@@ -16,7 +16,7 @@ export type MediaCardItem = {
   /** e.g. "1200 × 800 · 245 KB · WEBP". */
   details: string;
   createdAt: string;
-  /** Names of the products showing this image; it cannot be deleted while any does. */
+  /** Products and pages showing this image ("Gói Pro", "Trang Giới thiệu"); it cannot be deleted while any does. */
   usedBy: string[];
 };
 
@@ -64,7 +64,7 @@ export function MediaCard({ item }: { item: MediaCardItem }) {
           <form action={deleteImage}>
             <input type="hidden" name="id" value={item.id} />
             {item.usedBy.length > 0 ? (
-              <Button variant="ghost" size="sm" disabled title="Bỏ ảnh khỏi các gói trước khi xoá">
+              <Button variant="ghost" size="sm" disabled title="Bỏ ảnh khỏi các gói và trang đang dùng trước khi xoá">
                 Xoá
               </Button>
             ) : (

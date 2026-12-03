@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/lib/auth/guards";
 import { listMedia } from "@/lib/db/media-repository";
+import { listPages } from "@/lib/db/page-repository";
 import { listProducts } from "@/lib/db/product-repository";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { IMAGE_TYPES, isImageType } from "@/lib/media/image-types";
@@ -33,17 +34,18 @@ export default async function AdminMediaPage({ searchParams }: PageProps<"/admin
 
   const params = await searchParams;
   const after = parseCursor(params.after);
-  const [{ items, offset, total, nextCursor }, products] = await Promise.all([
+  const [{ items, offset, total, nextCursor }, products, pages] = await Promise.all([
     listMedia({ limit: PAGE_SIZE, after }),
     listProducts(),
+    listPages(),
   ]);
   const { page, pageCount } = pagePosition(offset, total, PAGE_SIZE);
 
-  // Few products, so the usage of every image on the page comes from one read of all of them
+  // Few products and pages, so the usage of every image on the page comes from one read of each
   const usedBy = new Map<string, string[]>();
-  for (const product of products) {
-    for (const id of product.imageIds ?? []) usedBy.set(id, [...(usedBy.get(id) ?? []), product.name]);
-  }
+  const addUse = (id: string, label: string) => usedBy.set(id, [...(usedBy.get(id) ?? []), label]);
+  for (const product of products) for (const id of product.imageIds ?? []) addUse(id, `Gói ${product.name}`);
+  for (const page of pages) for (const id of page.mediaIds ?? []) addUse(id, `Trang ${page.title}`);
 
   const cards: MediaCardItem[] = items.map((media) => ({
     id: media.id,
@@ -66,7 +68,7 @@ export default async function AdminMediaPage({ searchParams }: PageProps<"/admin
         <div>
           <h1 className="text-2xl font-semibold">Ảnh</h1>
           <p className="mt-1 text-sm text-foreground/60">
-            Thư viện ảnh dùng cho gói. Ảnh đang được gói dùng thì không xoá được.
+            Thư viện ảnh dùng cho gói và trang. Ảnh đang được dùng thì không xoá được.
           </p>
         </div>
         <UploadPanel />

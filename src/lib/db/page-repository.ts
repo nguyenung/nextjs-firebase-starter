@@ -1,6 +1,6 @@
 import "server-only";
 
-import { FieldValue, type WithFieldValue } from "firebase-admin/firestore";
+import { FieldValue, type Transaction, type WithFieldValue } from "firebase-admin/firestore";
 
 import { isAlreadyExistsError, isNotFoundError } from "@/lib/db/firestore-errors";
 import { PAGE_SLUG_MAX_LENGTH, PAGE_SLUG_PATTERN, type PageDocument } from "@/lib/db/types";
@@ -11,7 +11,7 @@ const PAGES_COLLECTION = "pages";
 export type Page = PageDocument & { slug: string };
 
 /** Fields an admin edits; timestamps are set here and the slug never changes. */
-export type PageFields = Pick<PageDocument, "title" | "description" | "content" | "published">;
+export type PageFields = Pick<PageDocument, "title" | "description" | "content" | "published"> & { mediaIds: string[] };
 
 function pagesCollection() {
   return getAdminDb().collection(PAGES_COLLECTION);
@@ -75,4 +75,14 @@ export async function deletePage(slug: string): Promise<"deleted" | "not_found">
     if (isNotFoundError(error)) return "not_found";
     throw error;
   }
+}
+
+/**
+ * Pages, drafts included, whose content shows this media, read inside `tx` so a delete can refuse
+ * while the media is in use. Uses the automatic single-field index on `mediaIds`.
+ */
+export async function listPagesUsingMediaInTransaction(tx: Transaction, mediaId: string): Promise<Page[]> {
+  const snapshot = await tx.get(pagesCollection().where("mediaIds", "array-contains", mediaId));
+  // Only the server writes `pages`, so the stored shape is trusted
+  return snapshot.docs.map((doc) => ({ slug: doc.id, ...(doc.data() as PageDocument) }));
 }

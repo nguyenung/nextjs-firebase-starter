@@ -2,8 +2,15 @@ import "server-only";
 
 import { getMediaByIds, type Media } from "@/lib/db/media-repository";
 import type { MediaItem } from "@/lib/media/types";
+import type { RichTextImage } from "@/lib/rich-text/extensions";
 import type { StorageProvider } from "@/lib/storage/provider";
 import { getStorageProvider } from "@/lib/storage";
+
+/**
+ * Cache tag of everything public that shows library images (product images, page images).
+ * Expire it when an image's alt text changes.
+ */
+export const MEDIA_CACHE_TAG = "media";
 
 export function toMediaItem(media: Media, storage: StorageProvider): MediaItem {
   return { id: media.id, url: storage.publicUrl(media.key), width: media.width, height: media.height, alt: media.alt };
@@ -35,4 +42,10 @@ export async function getCoverImages(
     if (cover) covers.set(product.code, cover);
   }
   return covers;
+}
+
+/** Images by id, for rich text (see RichText). */
+export async function getRichTextImages(ids: readonly string[]): Promise<Record<string, RichTextImage>> {
+  const items = await getMediaItems(ids);
+  return Object.fromEntries(items.map(({ id, url, alt, width, height }) => [id, { url, alt, width, height }]));
 }

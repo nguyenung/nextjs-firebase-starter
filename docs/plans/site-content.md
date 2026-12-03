@@ -47,6 +47,19 @@ static page, menu, thanh thông báo và banner gần như site nào cũng cần
 - Hệ quả đã biết: slug không có trang trả **mã 200** kèm trang "không tìm thấy" và thẻ `noindex` (Next gửi khung trang
   trước khi biết trang có tồn tại không), không phải mã 404. Công cụ tìm kiếm không index các URL này.
 
+**Triển khai (11.3):**
+- Node `image` (`@tiptap/extension-image` mở rộng thêm `mediaId`). Nội dung lưu chỉ giữ `{ mediaId }`; `validateRichText`
+  từ chối ảnh không có `mediaId` hợp lệ (vd. ảnh dán từ web), tối đa 50 ảnh, và trả về `mediaIds`. Action kiểm tra ảnh
+  còn trong thư viện rồi lưu `pages.mediaIds`.
+- Editor: nút "Ảnh" mở `MediaLibraryDialog` (dùng chung với form gói; upload được ngay trong hộp thoại). Form sửa nhận
+  nội dung đã điền `src`/`alt` từ thư viện (`withImageSources`); không cấu hình lưu trữ thì giữ nguyên nội dung đã lưu
+  để không mất ảnh.
+- Hiển thị: `RichText` vẽ ảnh bằng `next/image` từ map `mediaId → ảnh`, rộng tối đa bằng ảnh gốc và khung nội dung; ảnh
+  không còn thì bỏ qua. `alt` lấy từ thư viện.
+- Cache: tag chung `media` gắn cho danh sách gói ở trang chủ và trang công khai; sửa `alt` làm mới tag này.
+- Xoá ảnh: `deleteUnusedMedia` kiểm tra cả `pages.mediaIds` (kể cả trang nháp) trong cùng transaction; `/admin/media`
+  hiện ảnh đang dùng ở gói và trang nào.
+
 ## 4. Menu header và footer (11.4)
 
 - Menu một cấp. Mỗi mục: nhãn, đích (static page theo slug, hoặc URL tự nhập), mở tab mới hay không.

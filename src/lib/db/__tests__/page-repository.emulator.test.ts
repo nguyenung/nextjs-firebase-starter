@@ -5,7 +5,7 @@ import { createPage, deletePage, getPage, isValidPageSlug, listPages, updatePage
 import { getServerEnv } from "@/lib/env/server";
 import { getAdminDb } from "@/lib/firebase/admin";
 
-const FIELDS = { title: "Giới thiệu", description: "", content: '{"type":"doc"}', published: false };
+const FIELDS = { title: "Giới thiệu", description: "", content: '{"type":"doc"}', published: false, mediaIds: [] };
 
 beforeEach(async () => {
   // Wipe only the test project (vitest.emulator.config.mts), never the development data

@@ -3,7 +3,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { listActiveProducts } from "@/lib/db/product-repository";
-import { getMediaItems } from "@/lib/media/images";
+import { getMediaItems, MEDIA_CACHE_TAG } from "@/lib/media/images";
 import { getEffectivePrice } from "@/lib/pricing";
 
 /** Cache tag of the home page product list; revalidate it after saving a product. */
@@ -31,7 +31,7 @@ export type StorefrontProduct = {
  */
 export async function listStorefrontProducts(): Promise<StorefrontProduct[]> {
   "use cache";
-  cacheTag(PRODUCTS_CACHE_TAG);
+  cacheTag(PRODUCTS_CACHE_TAG, MEDIA_CACHE_TAG);
   cacheLife("minutes");
 
   const now = new Date();

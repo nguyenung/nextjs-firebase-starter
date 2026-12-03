@@ -16,3 +16,11 @@ export function isImageType(value: string): value is ImageType {
 
 /** Longest alt text kept for an image. */
 export const MAX_ALT_LENGTH = 300;
+
+// Firestore auto ids: 20 letters and digits
+const MEDIA_ID_PATTERN = /^[A-Za-z0-9]{20}$/;
+
+/** Whether a string can be a `media` id (format only; it may not exist). */
+export function isMediaIdFormat(id: string): boolean {
+  return MEDIA_ID_PATTERN.test(id);
+}

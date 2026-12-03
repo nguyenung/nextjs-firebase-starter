@@ -2,13 +2,22 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { EMPTY_RICH_TEXT, isAllowedLinkHref, MAX_RICH_TEXT_BYTES } from "@/lib/rich-text/extensions";
+import {
+  EMPTY_RICH_TEXT,
+  isAllowedLinkHref,
+  MAX_RICH_TEXT_BYTES,
+  MAX_RICH_TEXT_IMAGES,
+  withImageSources,
+} from "@/lib/rich-text/extensions";
 import { RichText } from "@/lib/rich-text/RichText";
 import { RICH_TEXT_ERROR, validateRichText } from "@/lib/rich-text/validate";
 
 const text = (value: string, marks?: unknown[]) => ({ type: "text", text: value, ...(marks ? { marks } : {}) });
 const paragraph = (...content: unknown[]) => ({ type: "paragraph", content });
 const doc = (...content: unknown[]) => ({ type: "doc", content });
+const ID_A = "AAAAAAAAAAAAAAAAAAAA";
+const ID_B = "BBBBBBBBBBBBBBBBBBBB";
+const image = (attrs: Record<string, unknown>) => ({ type: "image", attrs });
 const link = (href: string, extra: Record<string, unknown> = {}) => ({ type: "link", attrs: { href, ...extra } });
 
 describe("isAllowedLinkHref", () => {
@@ -63,9 +72,44 @@ describe("validateRichText", () => {
     ["a list item outside a list", JSON.stringify(doc({ type: "listItem", content: [paragraph(text("x"))] })), RICH_TEXT_ERROR.UNSUPPORTED],
     ["a javascript link", JSON.stringify(doc(paragraph(text("x", [link("javascript:alert(1)")])))), RICH_TEXT_ERROR.LINK],
     ["a link without href", JSON.stringify(doc(paragraph(text("x", [{ type: "link", attrs: {} }])))), RICH_TEXT_ERROR.LINK],
+    ["an image without a media id", JSON.stringify(doc(image({ src: "https://evil.example/x.png" }))), RICH_TEXT_ERROR.IMAGE],
+    ["an image with a malformed media id", JSON.stringify(doc(image({ mediaId: "../x" }))), RICH_TEXT_ERROR.IMAGE],
+    [
+      "too many images",
+      JSON.stringify(doc(...Array.from({ length: MAX_RICH_TEXT_IMAGES + 1 }, () => image({ mediaId: ID_A })))),
+      RICH_TEXT_ERROR.TOO_MANY_IMAGES,
+    ],
     ["too much content", JSON.stringify(doc(paragraph(text("x".repeat(MAX_RICH_TEXT_BYTES))))), RICH_TEXT_ERROR.TOO_LARGE],
   ])("refuses %s", (_, json, error) => {
     expect(validateRichText(json)).toEqual({ ok: false, error });
+  });
+});
+
+describe("images in rich text", () => {
+  it("stores library images by media id only, and lists each id once", () => {
+    const result = validateRichText(
+      JSON.stringify(
+        doc(
+          image({ mediaId: ID_B, src: "https://media.test/b.png", alt: "B", title: "t", onerror: "x" }),
+          paragraph(text("giữa")),
+          image({ mediaId: ID_A }),
+          image({ mediaId: ID_B }),
+        ),
+      ),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.mediaIds).toEqual([ID_B, ID_A]);
+    expect(result.json).not.toMatch(/media\.test|onerror|"alt":"B"/);
+  });
+
+  it("fills in sources for the editor and drops images no longer in the library", () => {
+    const stored = doc(image({ mediaId: ID_A }), { type: "blockquote", content: [image({ mediaId: ID_B })] });
+
+    expect(withImageSources(stored as never, { [ID_A]: { url: "https://media.test/a.png", alt: "A", width: 1, height: 1 } })).toEqual(
+      doc(image({ mediaId: ID_A, src: "https://media.test/a.png", alt: "A" }), { type: "blockquote", content: [] }),
+    );
   });
 });
 
@@ -88,5 +132,22 @@ describe("RichText", () => {
       '<div class="rich-text "><h3>Mục</h3><p>Xem <a href="/chinh-sach">chính sách</a></p>' +
         "<ul><li><p>&lt;b&gt;không phải HTML&lt;/b&gt;</p></li></ul></div>",
     );
+  });
+
+  it("draws library images from the given map and leaves out unknown ones", () => {
+    const result = validateRichText(JSON.stringify(doc(image({ mediaId: ID_A }), image({ mediaId: ID_B }))));
+    if (!result.ok) throw new Error("fixture should be valid");
+
+    const html = renderToStaticMarkup(
+      createElement(RichText, {
+        doc: result.doc,
+        images: { [ID_A]: { url: "https://media.test/a.png", alt: "Ảnh A", width: 800, height: 600 } },
+      }),
+    );
+
+    expect(html).toContain('alt="Ảnh A"');
+    expect(html).toContain('width="800"');
+    expect(html).toContain("media.test%2Fa.png");
+    expect(html.match(/<img/g)).toHaveLength(1);
   });
 });

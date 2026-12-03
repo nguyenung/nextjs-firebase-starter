@@ -5,6 +5,7 @@ import {
   Bold,
   Heading2,
   Heading3,
+  ImagePlus,
   Italic,
   Link2,
   List,
@@ -20,13 +21,18 @@ import {
 import { useRef, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/Button";
+import type { MediaItem } from "@/lib/media/types";
 import { isAllowedLinkHref, RICH_TEXT_EXTENSIONS } from "@/lib/rich-text/extensions";
+
+import { MediaLibraryDialog, type MediaLibraryDialogHandle } from "../../../_components/MediaLibraryDialog";
 
 type Props = {
   /** Document JSON the editor starts from; later changes come from the editor itself. */
   initialValue: string;
   onChange: (json: string) => void;
   labelId: string;
+  /** False without storage configured: no library to insert images from. */
+  imagesEnabled: boolean;
 };
 
 function ToolButton({
@@ -66,7 +72,7 @@ function normalizeHref(input: string): string {
   return `https://${href}`;
 }
 
-function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
+function Toolbar({ editor, onLink, onImage }: { editor: Editor; onLink: () => void; onImage: (() => void) | null }) {
   // The editor does not re-render React on every keystroke; read only what the buttons show
   const state = useEditorState({
     editor,
@@ -102,6 +108,7 @@ function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
       <ToolButton icon={ListOrdered} label="Danh sách số" active={state.orderedList} onClick={() => chain().toggleOrderedList().run()} />
       <ToolButton icon={Quote} label="Trích dẫn" active={state.blockquote} onClick={() => chain().toggleBlockquote().run()} />
       <ToolButton icon={Minus} label="Đường kẻ ngang" onClick={() => chain().setHorizontalRule().run()} />
+      {onImage && <ToolButton icon={ImagePlus} label="Ảnh" onClick={onImage} />}
       <span className="mx-1 h-5 w-px bg-foreground/15" aria-hidden />
       <ToolButton icon={Undo2} label="Hoàn tác" disabled={!state.canUndo} onClick={() => chain().undo().run()} />
       <ToolButton icon={Redo2} label="Làm lại" disabled={!state.canRedo} onClick={() => chain().redo().run()} />
@@ -113,8 +120,9 @@ function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
  * The page content editor (Tiptap) with the formatting of RICH_TEXT_EXTENSIONS. Reports the
  * document as JSON on every change; the server checks it again before saving.
  */
-export function RichTextEditor({ initialValue, onChange, labelId }: Props) {
+export function RichTextEditor({ initialValue, onChange, labelId, imagesEnabled }: Props) {
   const linkDialogRef = useRef<HTMLDialogElement>(null);
+  const mediaDialogRef = useRef<MediaLibraryDialogHandle>(null);
   const [linkInput, setLinkInput] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
 
@@ -133,6 +141,16 @@ export function RichTextEditor({ initialValue, onChange, labelId }: Props) {
     },
     onUpdate: ({ editor: current }) => onChange(JSON.stringify(current.getJSON())),
   });
+
+  /** Inserts a library image at the cursor; only its media id is kept when the page is saved. */
+  function insertImage(image: MediaItem) {
+    editor
+      ?.chain()
+      .focus()
+      .insertContent({ type: "image", attrs: { mediaId: image.id, src: image.url, alt: image.alt } })
+      .run();
+    mediaDialogRef.current?.close();
+  }
 
   function openLinkDialog() {
     if (!editor) return;
@@ -159,8 +177,26 @@ export function RichTextEditor({ initialValue, onChange, labelId }: Props) {
 
   return (
     <div className="mt-1 overflow-hidden rounded-md border border-foreground/20 bg-background">
-      {editor ? <Toolbar editor={editor} onLink={openLinkDialog} /> : <div className="h-[41px] border-b border-foreground/15" />}
+      {editor ? (
+        <Toolbar
+          editor={editor}
+          onLink={openLinkDialog}
+          onImage={imagesEnabled ? () => mediaDialogRef.current?.open() : null}
+        />
+      ) : (
+        <div className="h-[41px] border-b border-foreground/15" />
+      )}
       <EditorContent editor={editor} />
+
+      {imagesEnabled && (
+        <MediaLibraryDialog
+          ref={mediaDialogRef}
+          title="Chèn ảnh"
+          description="Chọn một ảnh để chèn vào vị trí con trỏ. Mô tả ảnh (alt) sửa ở trang Ảnh."
+          onPick={insertImage}
+          onUploaded={insertImage}
+        />
+      )}
 
       <dialog
         ref={linkDialogRef}
