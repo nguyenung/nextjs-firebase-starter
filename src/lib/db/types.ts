@@ -148,6 +148,27 @@ export type PromoRedemptionDocument = {
   createdAt: Timestamp;
 };
 
+/**
+ * `media/{id}`: one uploaded file, shared by every feature that shows images (products today,
+ * banners later); features store the media id, never the URL. Created only after the server has
+ * checked the uploaded object in the bucket.
+ */
+export type MediaDocument = {
+  /** Object key in the bucket, e.g. `media/<id>.webp`; the URL is built from env when read. */
+  key: string;
+  contentType: string;
+  /** Bytes. */
+  size: number;
+  /** Pixels, as measured by the admin's browser; null when it could not tell. */
+  width: number | null;
+  height: number | null;
+  /** Alternative text for screen readers and when the image fails to load. */
+  alt: string;
+  createdBy: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
 export const ADMIN_NOTIFICATION_TYPE = {
   /** Money arrived and was applied to an order. */
   PAYMENT_RECEIVED: "payment_received",

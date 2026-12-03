@@ -64,6 +64,7 @@ Check the code before assuming a file or script exists.
 | `pnpm emulators` | Firebase Auth + Firestore emulators (project `demo-firebase-starter`, UI on port 4000); data persists in `.firebase/emulator-data` |
 | `pnpm seed:products` | Create the sample products (`basic`, `pro`) in the emulator (emulator only); skips existing ones |
 | `pnpm seed:promo-codes` | Create sample promo codes (one per checkout rule) in the emulator (emulator only); skips existing ones |
+| `pnpm storage:check` | Upload, read back and delete a tiny file in the `STORAGE_*` bucket from `.env.local` (use the dev bucket); does not check CORS |
 | `pnpm seed:notifications --email <to>` | Queue sample notification jobs in the emulator (emulator only); then call `/api/cron/notifications` with `CRON_SECRET` |
 | `pnpm --filter worker test` | Worker unit tests (separate package, not part of `pnpm test`) |
 | `pnpm --filter worker typecheck` | Worker typecheck (its own `tsconfig.json`; root checks exclude `worker/`) |

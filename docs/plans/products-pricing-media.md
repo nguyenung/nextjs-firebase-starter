@@ -178,6 +178,18 @@ là `overpaid` nhưng không bật cờ cần xử lý; danh sách đơn của a
   admin thấy ảnh hỏng cho tới khi xoá document `media` tương ứng.
 - Không có mạng thì không upload được; phần còn lại của app vẫn chạy với emulator.
 
+### Triển khai (8.11a)
+- Env `STORAGE_*` (endpoint, region, bucket, khoá, domain public): đặt đủ hoặc bỏ trống cả nhóm; bỏ trống thì upload tắt,
+  phần còn lại chạy bình thường (CI không cần secret). Hướng dẫn tạo bucket dev, token và CORS ở `.env.example`.
+- `src/lib/storage`: `StorageProvider` + adapter S3 (`@aws-sdk/client-s3`); URL ký sẵn ký cả `content-type` và
+  `content-length`, hết hạn sau 5 phút. Tắt checksum mặc định của SDK mới (R2 và trình duyệt không gửi được).
+- `src/lib/media/upload.ts`: xin URL (JPEG/PNG/WebP/AVIF, ≤ 5 MB, key `media/<id>.<đuôi>` do server dựng) → trình duyệt
+  `PUT` → xác nhận (`headObject`, sai loại/dung lượng thì xoá file) → tạo `media/{id}`. Kích thước ảnh do trình duyệt đo
+  (không dùng `sharp`), server chỉ kiểm tra hợp lệ.
+- Server action ở `src/app/(admin)/admin/media/_lib/actions.ts` (giao diện ở 8.11b).
+- `pnpm storage:check` kiểm tra bucket thật (upload, HEAD, đọc qua URL public, xoá); không kiểm tra CORS.
+- Chưa làm: dọn file đã upload nhưng không xác nhận (cron hoặc quy tắc tự xoá của bucket).
+
 ### Test
 - Unit test dùng `StorageProvider` giả trong bộ nhớ cho logic dùng lưu trữ (kiểm tra file, tạo `media`, chặn xoá).
 - Adapter S3 được test bằng client S3 giả lập: đúng bucket, key, URL ký sẵn.

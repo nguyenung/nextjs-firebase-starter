@@ -78,7 +78,7 @@ Quyết định chung: mỗi đơn lưu lại cách tính giá lúc mua (giá g�
 - [x] **8.9 Giảm giá theo gói:** `discount` (phần trăm hoặc số tiền, thời gian áp dụng), hàm `getEffectivePrice` dùng chung, hiển thị giá gạch ngang, form gói.
 - [x] **8.10a Mã khuyến mãi ở checkout:** collection `promoCodes` (giới hạn tổng lượt và lượt mỗi người, gói áp dụng, thời gian, đơn tối thiểu), nhập mã ở checkout, kiểm tra và ghi lượt dùng trong transaction lúc tạo đơn (lượt tính từ lúc tạo đơn), đơn lưu mã và số tiền giảm, script seed mã mẫu cho emulator.
 - [x] **8.10b Quản lý mã khuyến mãi:** `/admin/promo-codes`: tạo, sửa, tắt mã; xem số lượt đã dùng và đơn nào đã dùng.
-- [ ] **8.11a Hạ tầng media:** `StorageProvider` và một adapter S3-compatible (Cloudflare R2; local dùng một bucket R2 riêng cho dev), upload thẳng từ trình duyệt bằng URL ký sẵn, collection `media` dùng chung (gói, sau này banner/slideshow).
+- [x] **8.11a Hạ tầng media:** `StorageProvider` và một adapter S3-compatible (Cloudflare R2; local dùng một bucket R2 riêng cho dev), upload thẳng từ trình duyệt bằng URL ký sẵn, collection `media` dùng chung (gói, sau này banner/slideshow).
 - [ ] **8.11b Thư viện ảnh và ảnh gói:** `/admin/media`, chọn ảnh cho gói, hiển thị ảnh gói ở trang chủ và checkout.
 
 ## 9. Cloudflare Worker
