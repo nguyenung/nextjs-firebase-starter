@@ -8,7 +8,7 @@ static page, menu, thanh thông báo và banner gần như site nào cũng cần
 
 | Chủ đề | Quyết định |
 |---|---|
-| Admin | Một mục "Nội dung" trên menu admin, bên trong là các tab Trang, Menu, Thanh thông báo, Banner |
+| Admin | Một mục "Nội dung" trên menu admin (`/admin/content/...`), bên trong là các tab Trang, Menu, Thanh thông báo, Banner |
 | Đọc ghi | Như phần còn lại: mọi đọc ghi qua Admin SDK và repository trong `src/lib/db`; Firestore rules không đổi |
 | Cache | Phần hiển thị công khai đọc qua `"use cache"` có tag; action của admin làm mới tag. Nội dung có thời gian hiển thị dùng `cacheLife("minutes")` |
 | Ảnh | Dùng thư viện media (8.11): lưu `mediaId`, dựng URL lúc render. Ảnh đang được trang hay banner dùng thì không xoá được |
@@ -21,7 +21,8 @@ static page, menu, thanh thông báo và banner gần như site nào cũng cần
 
 ## 3. Static page (11.2, 11.3)
 
-- `pages/{slug}`: `title`, `content` (JSON của Tiptap), `description` (SEO), `published`, `mediaIds` (thêm ở 11.3),
+- `pages/{slug}`: `title`, `content` (JSON của Tiptap, lưu dạng **chuỗi**: danh sách lồng nhau có thể vượt giới hạn
+  20 tầng lồng của Firestore; tối đa 200 KB), `description` (SEO), `published`, `mediaIds` (thêm ở 11.3),
   `createdAt`, `updatedAt`.
 - Slug là document id, **không đổi** sau khi tạo (menu tham chiếu trang bằng slug). Chữ thường, số, `-`. Chặn slug
   trùng route có sẵn (`admin`, `account`, `checkout`, `payment`, `api`, ...).
@@ -30,6 +31,21 @@ static page, menu, thanh thông báo và banner gần như site nào cũng cần
   node/mark cho phép, nên không chèn được HTML hay script tuỳ ý.
 - Ảnh trong nội dung (11.3): node ảnh lưu `mediaId`; lúc lưu, server tính lại `mediaIds` từ nội dung để kiểm tra
   khi xoá ảnh.
+
+**Triển khai (11.2):**
+- `src/lib/rich-text`: `RICH_TEXT_EXTENSIONS` (StarterKit: H2/H3, đậm, nghiêng, gạch chân, gạch ngang, link, hai loại
+  danh sách, trích dẫn, đường kẻ; không có code) dùng chung cho editor, kiểm tra và render. `validateRichText` dựng lại
+  tài liệu theo schema (`Node.fromJSON` + `check()`), chặn heading ngoài H2/H3, chỉ giữ `href` của link và chỉ nhận
+  `http(s)`, `mailto`, `tel`, đường dẫn `/...`; lưu bản đã chuẩn hoá. `RichText` render JSON thành phần tử React trên
+  server (`@tiptap/static-renderer`), style bằng class `.rich-text` trong `globals.css` (không dùng plugin typography).
+- Slug bị chặn: `RESERVED_PAGE_SLUGS` (route có sẵn và `new`); unit test so với các thư mục route trong `src/app`.
+  Form gợi ý slug từ tiêu đề (bỏ dấu tiếng Việt) cho tới khi admin tự sửa slug.
+- Admin: `/admin/content/pages` (danh sách, đăng/ẩn, xoá có xác nhận), `/new`, `/[slug]`. Xoá là xoá hẳn.
+- Trang công khai `src/app/(site)/[slug]`: không có `generateStaticParams` (với Cache Components hàm này phải trả về ít
+  nhất một trang, mà DB có thể trống); `params` được đọc trong `<Suspense>`, dữ liệu qua `getPublishedPage` (`"use cache"`,
+  tag `page:{slug}`, action của admin làm mới tag).
+- Hệ quả đã biết: slug không có trang trả **mã 200** kèm trang "không tìm thấy" và thẻ `noindex` (Next gửi khung trang
+  trước khi biết trang có tồn tại không), không phải mã 404. Công cụ tìm kiếm không index các URL này.
 
 ## 4. Menu header và footer (11.4)
 

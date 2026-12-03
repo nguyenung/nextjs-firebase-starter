@@ -23,6 +23,11 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",
     "@aws-sdk/s3-request-presigner": "^3.1183.0",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "@tiptap/static-renderer": "^3.35.1",
     "client-only": "^0.0.1",
     "firebase": "^13.1.0",
     "firebase-admin": "^14.5.0",

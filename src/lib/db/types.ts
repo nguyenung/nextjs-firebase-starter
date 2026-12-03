@@ -320,3 +320,24 @@ export type NotificationJobDocument = {
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
+
+/** Page slugs are document ids and the page's URL (`/{slug}`): lowercase letters, digits and `-`. */
+export const PAGE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const PAGE_SLUG_MAX_LENGTH = 80;
+
+/**
+ * `pages/{slug}`: a static page (about us, policies...). Written by admins through the Admin SDK
+ * only; the slug never changes, since menus link to pages by slug.
+ */
+export type PageDocument = {
+  title: string;
+  /** Meta description for search engines; may be empty. */
+  description: string;
+  /** Tiptap document JSON, checked by validateRichText before it is stored. A string, not a map:
+   *  nested lists could exceed Firestore's 20 levels of nesting. */
+  content: string;
+  /** Unpublished pages are drafts: their URL is a 404. */
+  published: boolean;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};

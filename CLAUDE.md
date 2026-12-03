@@ -21,7 +21,8 @@ Check the code before assuming a file or script exists.
 ## Architecture (target)
 - Single Next.js app at the repo root with code under `src/` (alias `@/*` → `src/*`).
   The Cloudflare Worker lives in `worker/` as a separate pnpm workspace package.
-- `src/app/(site)` public pages; `(site)/(protected)` requires sign-in; `(admin)/admin` admin area;
+- `src/app/(site)` public pages (`(site)/[slug]` serves static pages from `pages`, rich text in `src/lib/rich-text`);
+  `(site)/(protected)` requires sign-in; `(admin)/admin` admin area (site content under `admin/content`);
   `src/app/api` holds webhooks (`webhooks/sepay`) and cron endpoints (`cron/*`).
 - Auth: the Firebase client SDK signs in, then `src/lib/auth/actions.ts` exchanges the ID token once for an
   httpOnly `session` cookie. Server code resolves the user with `requireUser()` / `requireAdmin()`
