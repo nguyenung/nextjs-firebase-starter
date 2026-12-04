@@ -374,3 +374,66 @@ export type SiteMenus = {
 };
 
 export type SiteMenusDocument = SiteMenus & { updatedAt: Timestamp };
+
+export const ANNOUNCEMENT_MESSAGE_MAX_LENGTH = 200;
+export const ANNOUNCEMENT_LINK_LABEL_MAX_LENGTH = 30;
+
+/** Background colors of the announcement bar; a fixed palette keeps the text readable. */
+export const ANNOUNCEMENT_COLOR = {
+  DARK: "dark",
+  BLUE: "blue",
+  GREEN: "green",
+  AMBER: "amber",
+  RED: "red",
+  VIOLET: "violet",
+} as const;
+
+export type AnnouncementColor = (typeof ANNOUNCEMENT_COLOR)[keyof typeof ANNOUNCEMENT_COLOR];
+
+/** The bar above the header of every public page, stored in the single `settings/announcement` document. */
+export type AnnouncementDocument = {
+  /** Plain text. */
+  message: string;
+  /** `https://...`, `http://...` or a path on this site (`/...`); null for no link. */
+  linkUrl: string | null;
+  /** Text of the link; null shows a default. */
+  linkLabel: string | null;
+  enabled: boolean;
+  color: AnnouncementColor;
+  /** Shown from this moment; null for no bound. */
+  startsAt: Timestamp | null;
+  /** Hidden from this moment (the last millisecond of the chosen minute); null for no bound. */
+  endsAt: Timestamp | null;
+  /** Also the announcement's version: a visitor who closed it sees it again after an edit. */
+  updatedAt: Timestamp;
+};
+
+export const MAX_BANNER_SLIDES = 5;
+export const BANNER_TITLE_MAX_LENGTH = 80;
+export const BANNER_DESCRIPTION_MAX_LENGTH = 200;
+export const BANNER_LINK_LABEL_MAX_LENGTH = 30;
+
+/** One slide of the home banner; only the image is required. */
+export type BannerSlide = {
+  mediaId: string;
+  title: string | null;
+  description: string | null;
+  /** `https://...`, `http://...` or a path on this site (`/...`); null for no button. */
+  linkUrl: string | null;
+  /** Button text; null shows a default. */
+  linkLabel: string | null;
+};
+
+/** The home banner as saved: the slides, and whether the home page shows them. */
+export type HomeBanner = {
+  /** Off hides the banner but keeps its slides (and their images stay in use). */
+  enabled: boolean;
+  slides: BannerSlide[];
+};
+
+/** The home page banner, stored in the single `settings/homeBanner` document. */
+export type HomeBannerDocument = HomeBanner & {
+  /** Every slide's media id, derived on save, so deleting media can check them. */
+  mediaIds: string[];
+  updatedAt: Timestamp;
+};

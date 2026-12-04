@@ -1,6 +1,7 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { saveHomeBanner } from "@/lib/db/home-banner-repository";
 import { createMedia, getMedia, newMediaId } from "@/lib/db/media-repository";
 import { getServerEnv } from "@/lib/env/server";
 import { getAdminDb } from "@/lib/firebase/admin";
@@ -53,6 +54,7 @@ beforeEach(async () => {
   await getAdminDb().recursiveDelete(getAdminDb().collection("media"));
   await getAdminDb().recursiveDelete(getAdminDb().collection("products"));
   await getAdminDb().recursiveDelete(getAdminDb().collection("pages"));
+  await getAdminDb().collection("settings").doc("homeBanner").delete();
 });
 
 describe("deleteUnusedMedia on the emulator", () => {
@@ -84,6 +86,24 @@ describe("deleteUnusedMedia on the emulator", () => {
     ]);
     await expect(getMedia(id)).resolves.not.toBeNull();
     expect(storage.deleteObject).not.toHaveBeenCalled();
+  });
+
+  it("refuses while the home banner uses it", async () => {
+    const id = await addMedia();
+    const other = await addMedia();
+    // Switched off still counts: the slides come back when it is switched on
+    await saveHomeBanner({
+      enabled: false,
+      slides: [{ mediaId: id, title: null, description: null, linkUrl: null, linkLabel: null }],
+    });
+
+    await expect(deleteUnusedMedia(memoryStorage(), id)).resolves.toEqual({
+      ok: false,
+      reason: "in_use",
+      usedBy: ["banner trang chủ"],
+    });
+    await expect(getMedia(id)).resolves.not.toBeNull();
+    await expect(deleteUnusedMedia(memoryStorage(), other)).resolves.toEqual({ ok: true });
   });
 
   it("refuses while only a draft page uses it", async () => {

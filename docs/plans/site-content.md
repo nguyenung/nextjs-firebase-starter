@@ -88,7 +88,48 @@ static page, menu, thanh thông báo và banner gần như site nào cũng cần
 - Nội dung, link (không bắt buộc), bật/tắt, thời gian bắt đầu và kết thúc (giờ Việt Nam).
 - Hiện trên đầu mọi trang công khai. Khách đóng được; thông báo được sửa thì hiện lại.
 
+### Triển khai (11.5)
+
+- Dữ liệu: một document `settings/announcement` `{message, linkUrl, linkLabel, enabled, startsAt, endsAt, updatedAt}`.
+  Nội dung là một dòng chữ thường (tối đa 200 ký tự, xuống dòng thành dấu cách); link cùng quy tắc với URL menu
+  (`isAllowedMenuUrl`); chữ trên link tối đa 30 ký tự, bỏ trống thì hiện "Xem thêm". Màu nền `color` chọn trong bảng màu
+  cố định (`ANNOUNCEMENT_COLOR`: tối, xanh dương, xanh lá, vàng, đỏ, tím; mỗi màu đi kèm màu chữ đủ tương phản), giá trị
+  lạ hoặc thiếu đọc thành màu tối. Giờ nhập theo giờ Việt Nam
+  (`vietnamDateTimeField`), giờ kết thúc phủ hết phút đã chọn và phải sau giờ bắt đầu.
+- Admin: tab "Thông báo" ở `/admin/content/announcement`: form, xem trước và nhãn trạng thái (Đang hiện / Chưa tới giờ /
+  Đã hết hạn / Đang tắt). Lưu (`saveAnnouncementAction`) làm mới tag `announcement`.
+- Hiển thị: `getPublicAnnouncement()` (`"use cache"`, tag `announcement`) chỉ trả thông báo đang bật, kèm khung giờ
+  (epoch ms) và `version` (= `updatedAt`). Thanh nằm trên header trong layout `(site)`; trang chủ vẫn prerender tĩnh.
+- Khung giờ và việc khách đã đóng được xét ở trình duyệt, không ở server, để trang vẫn cache được mà thông báo bật/tắt
+  đúng giờ:
+  - Script inline ngay sau thanh (`announcementScript`) chạy trước lần vẽ đầu, ẩn thanh nếu ngoài khung giờ hoặc khách đã
+    đóng đúng `version` này (`localStorage["announcement-dismissed"]`), nên không bị nháy hay nhảy layout.
+  - `AnnouncementBarClient` xét lại sau khi hydrate và đặt hẹn giờ tới lần bắt đầu/kết thúc kế tiếp cho tab mở lâu.
+    Nút ✕ lưu `version` rồi ẩn thanh. Sửa thông báo đổi `version`, nên thanh hiện lại.
+- Đánh đổi: thông báo đã hết hạn nhưng chưa tắt vẫn được gửi trong HTML (ẩn) cho tới khi admin tắt. Không có mã màu tự
+  nhập (khó bảo đảm chữ đọc được) hay tuỳ chọn mở tab mới.
+
 ## 6. Banner ảnh trang chủ (11.6)
 
 - Tối đa 5 slide: ảnh (từ thư viện), tiêu đề, mô tả, link và nhãn nút (không bắt buộc).
 - Tự chuyển slide (tắt khi người dùng bật giảm chuyển động), có nút chuyển và chấm chỉ vị trí.
+
+### Triển khai (11.6)
+
+- Dữ liệu: một document `settings/homeBanner` `{enabled, slides, mediaIds, updatedAt}`; tối đa 5 slide, mỗi slide
+  `{mediaId, title, description, linkUrl, linkLabel}`, chỉ ảnh là bắt buộc (tiêu đề ≤ 80, mô tả ≤ 200, chữ nút ≤ 30 ký
+  tự, link cùng quy tắc URL menu). `mediaIds` do repository tính lại mỗi lần lưu. `enabled` là công tắc ẩn/hiện cả
+  banner mà vẫn giữ các slide; document lưu trước khi có công tắc được đọc là đang bật.
+- Admin: tab "Banner" ở `/admin/content/banner`: công tắc "Hiện banner trên trang chủ", thêm slide hoặc đổi ảnh bằng `MediaLibraryDialog` (upload được ngay),
+  sửa chữ và link, lên/xuống, xoá; một nút lưu cả banner (`saveHomeBannerAction`, kiểm tra ảnh còn trong thư viện).
+  Chưa cấu hình lưu trữ thì trang chỉ báo chưa dùng được.
+- Xoá ảnh: `deleteUnusedMedia` đọc `settings/homeBanner` trong cùng transaction và chặn ảnh banner đang dùng ("banner
+  trang chủ"), kể cả khi banner đang tắt (slide được giữ để bật lại); trang Ảnh ghi "Banner trang chủ" ở ảnh đó.
+- Hiển thị: `getPublicHomeBanner()` (`"use cache"`, tag `homeBanner` và `media`) trả rỗng khi banner tắt, còn lại ghép
+  slide với ảnh, bỏ slide mất ảnh;
+  alt trống thì dùng tiêu đề slide. Trang chủ vẫn prerender tĩnh; không có slide thì không hiện banner.
+- Carousel (`HomeBanner`): khung bo góc rộng bằng cột nội dung, tỉ lệ 4:3 trên điện thoại và 21:9 từ `sm`, ảnh
+  `object-cover`, chữ và nút nằm trên lớp gradient tối. Tự chuyển mỗi 5 giây; dừng khi rê chuột hoặc focus, khi tab ẩn,
+  và tắt hẳn khi người dùng bật giảm chuyển động. Nút ‹ › (từ `sm`), chấm vị trí, vuốt trên màn hình cảm ứng; 1 slide
+  thì không có điều khiển. Slide đang ẩn có `inert` để link không nhận focus. Ảnh đầu `loading="eager"`, các ảnh sau lazy.
+
