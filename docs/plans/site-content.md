@@ -88,6 +88,27 @@ static page, menu, thanh thông báo và banner gần như site nào cũng cần
 - Nội dung, link (không bắt buộc), bật/tắt, thời gian bắt đầu và kết thúc (giờ Việt Nam).
 - Hiện trên đầu mọi trang công khai. Khách đóng được; thông báo được sửa thì hiện lại.
 
+### Triển khai (11.5)
+
+- Dữ liệu: một document `settings/announcement` `{message, linkUrl, linkLabel, enabled, startsAt, endsAt, updatedAt}`.
+  Nội dung là một dòng chữ thường (tối đa 200 ký tự, xuống dòng thành dấu cách); link cùng quy tắc với URL menu
+  (`isAllowedMenuUrl`); chữ trên link tối đa 30 ký tự, bỏ trống thì hiện "Xem thêm". Màu nền `color` chọn trong bảng màu
+  cố định (`ANNOUNCEMENT_COLOR`: tối, xanh dương, xanh lá, vàng, đỏ, tím; mỗi màu đi kèm màu chữ đủ tương phản), giá trị
+  lạ hoặc thiếu đọc thành màu tối. Giờ nhập theo giờ Việt Nam
+  (`vietnamDateTimeField`), giờ kết thúc phủ hết phút đã chọn và phải sau giờ bắt đầu.
+- Admin: tab "Thông báo" ở `/admin/content/announcement`: form, xem trước và nhãn trạng thái (Đang hiện / Chưa tới giờ /
+  Đã hết hạn / Đang tắt). Lưu (`saveAnnouncementAction`) làm mới tag `announcement`.
+- Hiển thị: `getPublicAnnouncement()` (`"use cache"`, tag `announcement`) chỉ trả thông báo đang bật, kèm khung giờ
+  (epoch ms) và `version` (= `updatedAt`). Thanh nằm trên header trong layout `(site)`; trang chủ vẫn prerender tĩnh.
+- Khung giờ và việc khách đã đóng được xét ở trình duyệt, không ở server, để trang vẫn cache được mà thông báo bật/tắt
+  đúng giờ:
+  - Script inline ngay sau thanh (`announcementScript`) chạy trước lần vẽ đầu, ẩn thanh nếu ngoài khung giờ hoặc khách đã
+    đóng đúng `version` này (`localStorage["announcement-dismissed"]`), nên không bị nháy hay nhảy layout.
+  - `AnnouncementBarClient` xét lại sau khi hydrate và đặt hẹn giờ tới lần bắt đầu/kết thúc kế tiếp cho tab mở lâu.
+    Nút ✕ lưu `version` rồi ẩn thanh. Sửa thông báo đổi `version`, nên thanh hiện lại.
+- Đánh đổi: thông báo đã hết hạn nhưng chưa tắt vẫn được gửi trong HTML (ẩn) cho tới khi admin tắt. Không có mã màu tự
+  nhập (khó bảo đảm chữ đọc được) hay tuỳ chọn mở tab mới.
+
 ## 6. Banner ảnh trang chủ (11.6)
 
 - Tối đa 5 slide: ảnh (từ thư viện), tiêu đề, mô tả, link và nhãn nút (không bắt buộc).
