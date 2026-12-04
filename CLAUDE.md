@@ -53,23 +53,9 @@ Check the code before assuming a file or script exists.
   promote to `src/lib/` or `src/components/` only after real reuse.
 
 ## Commands
-| Command | Purpose |
-|---|---|
-| `pnpm dev` | Dev server (port 3000) |
-| `pnpm lint` | ESLint |
-| `pnpm typecheck` | Generate Next route types, then `tsc --noEmit` |
-| `pnpm test` | Vitest unit tests (`src/**/__tests__/**/*.test.ts`) |
-| `pnpm test:watch` | Vitest in watch mode |
-| `pnpm test:emulator` | Integration and Firestore rules tests (`*.emulator.test.ts`); needs `pnpm emulators` running, uses project `demo-firebase-starter-test` |
-| `pnpm build` | Production build; prerendering the home page reads `products` from Firestore, so it needs the emulators (or real credentials) |
-| `pnpm emulators` | Firebase Auth + Firestore emulators (project `demo-firebase-starter`, UI on port 4000); data persists in `.firebase/emulator-data` |
-| `pnpm seed:products` | Create the sample products (`basic`, `pro`) in the emulator (emulator only); skips existing ones |
-| `pnpm seed:promo-codes` | Create sample promo codes (one per checkout rule) in the emulator (emulator only); skips existing ones |
-| `pnpm storage:check` | Upload, read back and delete a tiny file in the `STORAGE_*` bucket from `.env.local` (use the dev bucket); does not check CORS |
-| `pnpm seed:notifications --email <to>` | Queue sample notification jobs in the emulator (emulator only); then call `/api/cron/notifications` with `CRON_SECRET` |
-| `pnpm --filter worker test` | Worker unit tests (separate package, not part of `pnpm test`) |
-| `pnpm --filter worker typecheck` | Worker typecheck (its own `tsconfig.json`; root checks exclude `worker/`) |
-| `pnpm --filter worker dev` | Run the worker locally; trigger the cron with `curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"` (reads `worker/.dev.vars`) |
+The full command table (dev, lint, typecheck, tests, emulators, seed scripts, worker) is in the
+[Commands section of README.md](README.md#commands); read it before running a script you have not used.
+Verification commands are listed under Working Rules → Verification below.
 
 ## Environment
 Copy `.env.example` to `.env.local`: its defaults point the app at the local emulators, so
@@ -118,7 +104,7 @@ Read only the ones relevant to the task:
   `pnpm --filter worker typecheck` and `pnpm --filter worker test` instead.
 - CI (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: lint, typecheck,
   unit tests, worker typecheck and tests, build, and the emulator tests. Keep it passing; when a
-  check is added or a command changes, update the workflow too.
+  check is added or a command changes, update the workflow and the README command table too.
 - Check behavior and UI on the user's running dev server (`http://localhost:3000`, see
   `.next/dev/lock`) instead of starting another server; use the browser pane for visual checks.
   If it serves stale output (hot reload can miss root layout/metadata changes), ask the user to restart it.

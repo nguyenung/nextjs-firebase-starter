@@ -18,6 +18,7 @@
     "seed:notifications": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-notification-jobs.mts",
     "seed:products": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-products.mts",
     "seed:promo-codes": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-promo-codes.mts",
+    "sepay:webhook": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/sepay-webhook.mts",
     "storage:check": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/storage-check.mts"
   },
   "dependencies": {
