@@ -1,6 +1,7 @@
 /**
- * Guard shared by the seed scripts: they write to Firestore, so they must only ever reach the local
- * emulator. Plain Node TypeScript like the scripts themselves (no `@/` aliases, no app env helpers).
+ * Guard shared by the dev scripts: the seed scripts write to Firestore and `sepay:webhook` signs with
+ * the webhook secret, so they must only ever run against the local emulator setup.
+ * Plain Node TypeScript like the scripts themselves (no `@/` aliases, no app env helpers).
  */
 
 /**
