@@ -1,4 +1,5 @@
 import { requireAdmin } from "@/lib/auth/guards";
+import { getHomeBanner } from "@/lib/db/home-banner-repository";
 import { listMedia } from "@/lib/db/media-repository";
 import { listPages } from "@/lib/db/page-repository";
 import { listProducts } from "@/lib/db/product-repository";
@@ -34,10 +35,11 @@ export default async function AdminMediaPage({ searchParams }: PageProps<"/admin
 
   const params = await searchParams;
   const after = parseCursor(params.after);
-  const [{ items, offset, total, nextCursor }, products, pages] = await Promise.all([
+  const [{ items, offset, total, nextCursor }, products, pages, banner] = await Promise.all([
     listMedia({ limit: PAGE_SIZE, after }),
     listProducts(),
     listPages(),
+    getHomeBanner(),
   ]);
   const { page, pageCount } = pagePosition(offset, total, PAGE_SIZE);
 
@@ -46,6 +48,7 @@ export default async function AdminMediaPage({ searchParams }: PageProps<"/admin
   const addUse = (id: string, label: string) => usedBy.set(id, [...(usedBy.get(id) ?? []), label]);
   for (const product of products) for (const id of product.imageIds ?? []) addUse(id, `Gói ${product.name}`);
   for (const page of pages) for (const id of page.mediaIds ?? []) addUse(id, `Trang ${page.title}`);
+  for (const id of new Set(banner.slides.map((slide) => slide.mediaId))) addUse(id, "Banner trang chủ");
 
   const cards: MediaCardItem[] = items.map((media) => ({
     id: media.id,

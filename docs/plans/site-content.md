@@ -113,3 +113,23 @@ static page, menu, thanh thông báo và banner gần như site nào cũng cần
 
 - Tối đa 5 slide: ảnh (từ thư viện), tiêu đề, mô tả, link và nhãn nút (không bắt buộc).
 - Tự chuyển slide (tắt khi người dùng bật giảm chuyển động), có nút chuyển và chấm chỉ vị trí.
+
+### Triển khai (11.6)
+
+- Dữ liệu: một document `settings/homeBanner` `{enabled, slides, mediaIds, updatedAt}`; tối đa 5 slide, mỗi slide
+  `{mediaId, title, description, linkUrl, linkLabel}`, chỉ ảnh là bắt buộc (tiêu đề ≤ 80, mô tả ≤ 200, chữ nút ≤ 30 ký
+  tự, link cùng quy tắc URL menu). `mediaIds` do repository tính lại mỗi lần lưu. `enabled` là công tắc ẩn/hiện cả
+  banner mà vẫn giữ các slide; document lưu trước khi có công tắc được đọc là đang bật.
+- Admin: tab "Banner" ở `/admin/content/banner`: công tắc "Hiện banner trên trang chủ", thêm slide hoặc đổi ảnh bằng `MediaLibraryDialog` (upload được ngay),
+  sửa chữ và link, lên/xuống, xoá; một nút lưu cả banner (`saveHomeBannerAction`, kiểm tra ảnh còn trong thư viện).
+  Chưa cấu hình lưu trữ thì trang chỉ báo chưa dùng được.
+- Xoá ảnh: `deleteUnusedMedia` đọc `settings/homeBanner` trong cùng transaction và chặn ảnh banner đang dùng ("banner
+  trang chủ"), kể cả khi banner đang tắt (slide được giữ để bật lại); trang Ảnh ghi "Banner trang chủ" ở ảnh đó.
+- Hiển thị: `getPublicHomeBanner()` (`"use cache"`, tag `homeBanner` và `media`) trả rỗng khi banner tắt, còn lại ghép
+  slide với ảnh, bỏ slide mất ảnh;
+  alt trống thì dùng tiêu đề slide. Trang chủ vẫn prerender tĩnh; không có slide thì không hiện banner.
+- Carousel (`HomeBanner`): khung bo góc rộng bằng cột nội dung, tỉ lệ 4:3 trên điện thoại và 21:9 từ `sm`, ảnh
+  `object-cover`, chữ và nút nằm trên lớp gradient tối. Tự chuyển mỗi 5 giây; dừng khi rê chuột hoặc focus, khi tab ẩn,
+  và tắt hẳn khi người dùng bật giảm chuyển động. Nút ‹ › (từ `sm`), chấm vị trí, vuốt trên màn hình cảm ứng; 1 slide
+  thì không có điều khiển. Slide đang ẩn có `inert` để link không nhận focus. Ảnh đầu `loading="eager"`, các ảnh sau lazy.
+

@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// The home banner joins here when it is built (task 11.6)
 const TABS = [
   { href: "/admin/content/pages", label: "Trang" },
   { href: "/admin/content/menus", label: "Menu" },
   { href: "/admin/content/announcement", label: "Thông báo" },
+  { href: "/admin/content/banner", label: "Banner" },
 ] as const;
 
 /** Sections of the content area, under one "Nội dung" entry in the admin nav. */
